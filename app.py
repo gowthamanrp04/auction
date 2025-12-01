@@ -6,12 +6,12 @@ from db import get_db
 
 app = Flask(__name__)
 
-# Logging
-logging.basicConfig(
-    filename='auction_system.log',
-    level=logging.INFO,
-    format='%(asctime)s - %(levelname)s - %(message)s'
-)
+# # Logging
+# logging.basicConfig(
+#     filename='auction_system.log',
+#     level=logging.INFO,
+#     format='%(asctime)s - %(levelname)s - %(message)s'
+# )
 
 # Global variables
 current_player = None
@@ -41,7 +41,7 @@ def load_players(status="available"):
     rows = cursor.fetchall()
     players = rows
 
-    logging.info(f"Loaded {len(players)} players with status '{status}'")
+    # logging.info(f"Loaded {len(players)} players with status '{status}'")
 
     cursor.close()
     db.close()
@@ -223,7 +223,7 @@ def auction():
     # Select current player
     if current_player is None:
         current_player = random.choice(players)
-        logging.info(f"Selected player: {current_player['player_name']}")
+        # logging.info(f"Selected player: {current_player['player_name']}")
 
     return render_template("auction.html", player=current_player, user=user)
 
