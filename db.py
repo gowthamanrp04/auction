@@ -5,6 +5,7 @@ def get_db():
         host="turntable.proxy.rlwy.net",
         user="root",
         password="AHSscRStkYGVIkvDeuCDKJpLwSKWxMDq",
-        port=44988,
-        database="railway"
+        port=47522,
+        database="railway",
+        connection_timeout=30
     )
