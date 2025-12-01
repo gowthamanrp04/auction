@@ -4,8 +4,10 @@ CREATE TABLE players (
     category VARCHAR(100),
     type VARCHAR(100),
     base_price INT,
-    status VARCHAR(20) DEFAULT 'available'
+    status VARCHAR(20) DEFAULT 'available',
+    image_url VARCHAR(500)
 );
+
 
 CREATE TABLE teams (
     id INT AUTO_INCREMENT PRIMARY KEY,
