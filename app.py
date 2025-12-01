@@ -337,4 +337,4 @@ if __name__ == '__main__':
     print("\nStarting IPL Auction App...")
     reset_and_import_data()   
     load_players()            
-    app.run(host='192.168.68.51', port=5000, debug=False)
+    app.run(host='0.0.0.0', port=8080, debug=False)
