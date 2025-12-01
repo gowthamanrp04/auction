@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IPL Auction Home</title>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #0a0f24;
+            color: #fff;
+        }
+        /* HEADER NAV */
+        .navbar {
+            width: 100%;
+            height: 80px;
+            background: #11183d;
+            display: flex;
+            align-items: center;
+            padding: 0 40px;
+            justify-content: space-between;
+            border-bottom: 2px solid #1e2a63;
+        }
+        .navbar img {
+            height: 60px;
+        }
+        .nav-items {
+            display: flex;
+            gap: 30px;
+            font-size: 1.1em;
+        }
+        .nav-items a {
+            color: #d7d7d7;
+            text-decoration: none;
+            transition: 0.3s;
+        }
+        .nav-items a:hover {
+            color: #ffffff;
+        }
+
+        /* HERO SECTION */
+        .hero {
+            height: 85vh;
+            background: url('https://resources.pulse.icc-cricket.com/Photo/2018/01/22/3eb49e68-af58-4ea0-b9f3-28abbbb0690a/ipl.jpg') center/cover no-repeat;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-shadow: 0 0 20px #000;
+        }
+        .hero h1 {
+            font-size: 4em;
+            margin: 0;
+            color: #ffffff;
+            letter-spacing: 3px;
+        }
+        .hero h2 {
+            margin-top: 10px;
+            font-size: 1.8em;
+            color: #ffcc29;
+        }
+
+        /* CARD */
+        .card {
+            background: rgba(16, 22, 50, 0.9);
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            margin-top: 40px;
+            width: 350px;
+            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+        }
+        select, button {
+            width: 100%;
+            padding: 12px;
+            font-size: 1.2em;
+            margin-top: 15px;
+            border-radius: 8px;
+            border: none;
+        }
+        select {
+            background: #ffffff;
+            color: #0a0f24;
+        }
+        button {
+            background: #ffcc29;
+            color: #11183d;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+        button:hover {
+            background: #ff9f1a;
+        }
+
+        /* FOOTER */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            background: #080c21;
+            margin-top: 40px;
+            color: #888;
+        }
+            /* CAROUSEL */
+        .carousel {
+            width: 100%;
+            height: 300px;
+            overflow: hidden;
+            position: relative;
+            margin-top: 20px;
+        }
+        .carousel-track {
+            display: flex;
+            width: 300%;
+            animation: slide 12s infinite;
+        }
+        .carousel img {
+            width: 100%;
+            height: 300px;
+            object-fit: cover;
+        }
+        @keyframes slide {
+            0% { transform: translateX(0); }
+            33% { transform: translateX(-100%); }
+            66% { transform: translateX(-200%); }
+            100% { transform: translateX(0); }
+        }
+
+        /* TEAM CARDS */
+        .team-section {
+            padding: 40px;
+            text-align: center;
+        }
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 25px;
+            margin-top: 20px;
+        }
+        .team-card {
+            background: #11183d;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.6);
+            transition: 0.3s;
+        }
+        .team-card img {
+            width: 100px;
+            height: 100px;
+        }
+        .team-card:hover {
+            transform: scale(1.05);
+        }
+        .team-card h3 {
+            color: #ffcc29;
+            margin-top: 10px;
+        }
+
+        /* NEWS TICKER */
+        .news-ticker {
+            background: #ffcc29;
+            color: #11183d;
+            width: 100%;
+            padding: 12px;
+            font-weight: bold;
+            overflow: hidden;
+            white-space: nowrap;
+            box-sizing: border-box;
+        }
+        .news-text {
+            display: inline-block;
+            padding-left: 100%;
+            animation: ticker 12s linear infinite;
+        }
+        @keyframes ticker {
+            from { transform: translateX(0%); }
+            to { transform: translateX(-100%); }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- HEADER -->
+    <div class="navbar">
+        <img src="https://upload.wikimedia.org/wikipedia/en/4/41/Indian_Premier_League_Logo.png" alt="IPL Logo">
+        <div class="nav-items">
+            <a href="#">Home</a>
+            <a href="#">Teams</a>
+            <a href="#">Players</a>
+            <a href="#">Auction</a>
+            <a href="#">Stats</a>
+        </div>
+    </div>
+
+    <!-- NEWS TICKER -->
+    <div class="news-ticker"><span class="news-text">Breaking: IPL Auction 2025 • Highest Bid Expected for Star Players • Teams Preparing Their Strategies • Live Updates Coming Soon...</span></div>
+
+    <!-- HERO SECTION -->
+    <div class="hero">
+        <h1>IPL AUCTION 2025</h1>
+        <h2>Select Your Team & Join the Action</h2>
+
+        <div class="card">
+            <form action="/auction" method="get">
+                <label for="user">Choose Team</label>
+                <select name="user" id="user">
+                    <option>CSK</option>
+                    <option>MI</option>
+                    <option>RCB</option>
+                    <option>KKR</option>
+                    <option>SRH</option>
+                    <option>LSG</option>
+                    <option>GT</option>
+                    <option>DC</option>
+                </select>
+                <button type="submit">Enter Auction</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- CAROUSEL -->
+    <div class="carousel">
+        <div class="carousel-track">
+            <img src="https://images.icc-cricket.com/image/upload/t_ratio21_9-size50/prd/z5i76mxjhkqjg2d4iodw.jpg">
+            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/b7afe9cc-bbc2-4f9d-84b3-275693596e2a/GettyImages-931533287.jpg">
+            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/33ad039b-a933-45f4-8571-9634c5fdedf7/GettyImages-931533293.jpg">
+        </div>
+    </div>
+
+    <!-- TEAM CARDS -->
+    <div class="team-section">
+        <h2>IPL Teams</h2>
+        <div class="team-grid">
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Chennai_Super_Kings_Logo.svg"><h3>CSK</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/4d/Mumbai_Indians_Logo.svg"><h3>MI</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/0/0a/Royal_Challengers_Bangalore_Logo.svg"><h3>RCB</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/41/Kolkata_Knight_Riders_Logo.svg"><h3>KKR</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/5/5c/Sunrisers_Hyderabad_Logo.svg"><h3>SRH</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/1/1d/Lucknow_Super_Giants_Logo.svg"><h3>LSG</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Gujarat_Titans_Logo.svg"><h3>GT</h3></div>
+            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Delhi_Capitals_Logo.svg"><h3>DC</h3></div>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <div class="footer">
+        © 2025 Indian Premier League • All Rights Reserved
+    </div>
+</body>
+</html>

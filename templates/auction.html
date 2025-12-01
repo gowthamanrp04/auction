@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INDES IPL AUCTION 2025</title>
+    <style>
+        /* Base styling */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 0;
+            padding: 0;
+            color: #ffffff;
+            background: url("{{ url_for('static', filename='melbourne-cricket-ground-mcg-lighted-up-night_343960-41587.jpg') }}") no-repeat center center;
+            background-size: cover;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow: hidden;
+        }
+
+        /* Dark overlay for readability */
+        body::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.7);
+            z-index: 1;
+        }
+
+        /* Main container */
+        .container {
+            position: relative;
+            z-index: 2;
+            width: 90%;
+            max-width: 1200px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Title styling */
+        h1 {
+            font-size: 2.5em;
+            color: #ffd700;
+            text-shadow: 3px 3px 10px #000;
+            margin-bottom: 20px;
+        }
+
+        /* Flex row layout for main sections */
+        .main-content {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            width: 100%;
+            gap: 20px;
+        }
+
+        /* Wallet balances container */
+        #wallet-balances {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 5px;
+            width: 100%;
+            max-width: 250px;
+            color: #00ff5ec8;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            text-align: left;
+        }
+        #wallet-balances h3 {
+            color: #ffffff;
+            text-align: center;
+            margin-top: 0;
+        }
+
+        /* Current user display */
+        #current-user {
+            background-color: rgba(0, 0, 0, 0.5);
+            padding: 10px;
+            border-radius: 5px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            width: 100%;
+            max-width: 250px;
+            text-align: center;
+            margin-bottom: 10px;
+        }
+
+        /* Card for bid and history */
+        .card {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 5px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+            max-width: 500px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        /* Player information card */
+        #player-info {
+            background-color: rgba(255, 255, 255, 0.1);
+            padding: 15px;
+            border-radius: 5px;
+            width: 100%;
+            max-width: 300px;
+            color: #ffd700;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        /* Bid form */
+        form label {
+            font-weight: bold;
+            color: #ffd700;
+            margin-bottom: 10px;
+        }
+        form input[type="text"] {
+            padding: 10px;
+            border-radius: 5px;
+            border: none;
+            width: 100%;
+            max-width: 300px;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 1.1em;
+            font-weight: bold;
+            color: #faf3f3;
+            background-color: #0084ff;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s, transform 0.3s;
+            margin-top: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+        }
+        button:hover {
+            background-color: #ff5733;
+            transform: scale(1.1);
+            color: #fff;
+        }
+
+        /* Purchase history styling */
+        #purchase-history {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-radius: 5px;
+            padding: 10px;
+            width: 100%;
+            max-width: 400px;
+            max-height: 250px;
+            overflow-y: auto;
+            color: #ffd700;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+            text-align: left;
+        }
+
+        #purchase-history table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: auto;
+        }
+
+        #purchase-history th, #purchase-history td {
+            padding: 8px;
+            text-align: left;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.3);
+        }
+
+        #purchase-history th {
+            font-weight: bold;
+            color: #ffd700;
+            text-align: center;
+        }
+
+        /* Responsive adjustments */
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 2em;
+            }
+            .main-content {
+                flex-direction: column;
+                align-items: center;
+            }
+            #wallet-balances, #current-user, #purchase-history, #player-info {
+                max-width: 100%;
+            }
+        }
+    </style>
+    <script>
+        let currentUser = "{{ user }}";
+        let currentPlayer = {};
+
+        function formatPrice(price) {
+            if (price >= 1_00_00_000) {
+                return (price / 1_00_00_000).toFixed(2).replace(/\.0+$/, "") + " Cr";
+            } else if (price >= 1_00_000) {
+                return (price / 1_00_000).toFixed(2).replace(/\.0+$/, "") + " L";
+            } else {
+                return price.toString();
+            }
+        }
+
+        async function fetchAllWalletBalances() {
+            try {
+                const response = await fetch('/all_wallet_balances');
+                const data = await response.json();
+                const walletBalancesContainer = document.getElementById("wallet-balances");
+
+                walletBalancesContainer.innerHTML = "<h3>Wallet Balances</h3>";
+                for (const [user, balance] of Object.entries(data)) {
+                    const balanceElement = document.createElement("p");
+                    balanceElement.innerText = `${user}: ₹${formatPrice(balance)}`;
+                    walletBalancesContainer.appendChild(balanceElement);
+                }
+            } catch (error) {
+                console.error("Error fetching wallet balances:", error);
+                document.getElementById("wallet-balances").innerHTML = "<p>Error loading wallet balances.</p>";
+            }
+        }
+
+        async function fetchCurrentPlayerInfo() {
+            try {
+                const response = await fetch('/current_player');
+                const data = await response.json();
+                const playerInfoContainer = document.getElementById("player-info");
+
+                if (data.player_name) {
+                    currentPlayer = data;
+                    playerInfoContainer.innerHTML = `
+                        <h3>Player: ${data.player_name}</h3>
+                        <p>Price: ₹${formatPrice(data.price)}</p>
+                        <p>Category: ${data.category || "N/A"}</p>
+                        <p>Type: ${data.type || "N/A"}</p>
+                    `;
+                } else {
+                    playerInfoContainer.innerHTML = "<p>No player information available.</p>";
+                }
+            } catch (error) {
+                console.error("Error fetching player information:", error);
+                document.getElementById("player-info").innerHTML = "<p>Error loading player information.</p>";
+            }
+        }
+
+        async function fetchCurrentUserPurchaseHistory() {
+            try {
+                const response = await fetch(`/purchase_history/${currentUser}`);
+                const data = await response.json();
+                const historyContainer = document.getElementById("purchase-history");
+
+                historyContainer.innerHTML = "<h3>Purchase History</h3>";
+
+                if (data.length === 0) {
+                    historyContainer.innerHTML += "<p>No purchase history available.</p>";
+                    return;
+                }
+
+                const table = document.createElement("table");
+                const thead = document.createElement("thead");
+                const tbody = document.createElement("tbody");
+
+                const headers = ["Player Name", "Bid Price", "Category", "Type"];
+                const headerRow = document.createElement("tr");
+                headers.forEach(headerText => {
+                    const th = document.createElement("th");
+                    th.innerText = headerText;
+                    headerRow.appendChild(th);
+                });
+                thead.appendChild(headerRow);
+                table.appendChild(thead);
+
+                data.forEach(purchase => {
+                    const row = document.createElement("tr");
+                    row.innerHTML = `
+                        <td>${purchase.player_name}</td>
+                        <td>${formatPrice(purchase.purchase_amount)}</td>
+                        <td>${purchase.category || "N/A"}</td>
+                        <td>${purchase.type || "N/A"}</td>
+                    `;
+                    tbody.appendChild(row);
+                });
+
+                table.appendChild(tbody);
+                historyContainer.appendChild(table);
+            } catch (error) {
+                console.error("Error fetching purchase history:", error);
+                document.getElementById("purchase-history").innerHTML = "<p>Error loading purchase history.</p>";
+            }
+        }
+
+        async function submitBid(event) {
+    event.preventDefault();
+    let bidAmount = document.getElementById("bid-amount").value.trim();
+    const playerPrice = currentPlayer.price;
+
+    // Define conversion factors and normalize bid amount
+    const lakh = 100000;
+    const crore = 10000000;
+
+    const bidPattern = /^\d+(\.\d+)?(L|Cr)?$/i;
+    if (!bidPattern.test(bidAmount)) {
+        alert("Please enter a valid bid amount, e.g., 50L or 1.25Cr.");
+        return;
+    }
+
+    if (bidAmount.endsWith("L") || bidAmount.endsWith("l")) {
+        bidAmount = parseFloat(bidAmount.slice(0, -1)) * lakh;
+    } else if (bidAmount.endsWith("Cr") || bidAmount.endsWith("cr")) {
+        bidAmount = parseFloat(bidAmount.slice(0, -2)) * crore;
+    } else {
+        bidAmount = parseFloat(bidAmount);
+    }
+
+    // Check if bid meets the player's price
+    if (isNaN(bidAmount) || bidAmount <= 0 || bidAmount < playerPrice) {
+        alert(`Your bid must be at least ₹${formatPrice(playerPrice)}.`);
+        return;
+    }
+
+    // Send a POST request with bid amount
+    const response = await fetch(`/buy/${currentUser}/${currentPlayer.player_name}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({ bid_amount: bidAmount })
+    });
+
+    if (response.ok) {
+        alert("Bid placed successfully!");
+        window.location.reload();
+    } else {
+        const errorText = await response.text();
+        alert(`Error: ${errorText}`);
+    }
+}
+
+        async function notInterested() {
+    try {
+        const response = await fetch(`/not_interested/${currentUser}`, { method: 'POST' });
+        const data = await response.json();
+
+        if (data.status === "waiting") {
+            alert(data.message);
+        } else if (data.status === "no_players") {
+            alert("No more players available.");
+            document.getElementById("player-info").innerHTML = "<p>No players remaining in the auction.</p>";
+        } else {
+            // Update the current player on the front end with the new player data
+            currentPlayer = data;  // Update the current player variable
+            const playerInfoContainer = document.getElementById("player-info");
+            playerInfoContainer.innerHTML = `
+                <h3>Player: ${data.player_name}</h3>
+                <p>Price: ₹${formatPrice(data.price)}</p>
+                <p>Category: ${data.category || "N/A"}</p>
+                <p>Type: ${data.type || "N/A"}</p>
+            `;
+        }
+    } catch (error) {
+        console.error("Error submitting 'Not Interested':", error);
+        alert("Error submitting 'Not Interested' action. Please try again.");
+    }
+}
+
+function refreshData() {
+            fetchAllWalletBalances();
+            fetchCurrentPlayerInfo();
+        }
+
+        window.onload = function() {
+            fetchAllWalletBalances();
+            fetchCurrentPlayerInfo();
+            fetchCurrentUserPurchaseHistory();
+            setInterval(refreshData, 1000);
+        };
+    </script>
+</head>
+<body>
+    <div class="container">
+        <h1>INDES IPL AUCTION 2025</h1>
+
+        <div id="current-user">
+            <h3>Current User: {{ user }}</h3>
+        </div>
+
+        <div class="main-content">
+            <div id="wallet-balances" aria-live="polite"></div>
+
+            <div id="player-info" class="card" aria-live="polite">
+                <!-- Player information will be displayed here -->
+            </div>
+
+            <form id="buy-link" method="post" class="card" onsubmit="submitBid(event)">
+                <label for="bid-amount">Enter Your Bid:</label>
+                <input type="text" id="bid-amount" name="bid_amount" required placeholder="e.g., 50L or 1.25Cr" aria-label="Bid Amount">
+                <button type="submit" aria-label="Place Bid">Place Bid</button>
+                <button type="button" onclick="notInterested()" aria-label="Not Interested">Not Interested</button>
+            </form>
+
+            <div id="purchase-history" class="card" aria-live="polite">
+                <!-- Only the purchase history for the current user will be displayed here -->
+            </div>
+        </div>
+    </div>
+</body>
+</html>
