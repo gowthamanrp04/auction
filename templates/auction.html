@@ -783,7 +783,7 @@
                 if (response.ok) {
                     showToast('Bid placed successfully! 🎉');
                     document.getElementById('bid-amount').value = '';
-                    setTimeout(() => window.location.reload(), 1500);
+                    // No reload needed, socket will update UI
                 } else {
                     const errorText = await response.text();
                     showToast(`Error: ${errorText}`);

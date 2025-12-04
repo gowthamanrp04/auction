@@ -151,5 +151,8 @@ class AuctionService:
         self.load_players("available")
         if not self.available_players:
             self.load_players("unsold")
+            
+        # Select next player immediately
+        self.select_next_player()
         
         return True, None
