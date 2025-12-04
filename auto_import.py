@@ -44,10 +44,11 @@ def reset_and_import_data():
         reader = csv.DictReader(f)
         for row in reader:
             price = parse_price(row["price"])
+            image_url = row.get("image_url", "https://via.placeholder.com/320x320?text=Player")
             cursor.execute("""
-                INSERT INTO players (player_name, category, type, base_price, status)
-                VALUES (%s, %s, %s, %s, 'available')
-            """, (row["player_name"], row["category"], row["type"], price))
+                INSERT INTO players (player_name, category, type, base_price, status, image_url)
+                VALUES (%s, %s, %s, %s, 'available', %s)
+            """, (row["player_name"], row["category"], row["type"], price, image_url))
 
     print("✔ Players imported!")
 

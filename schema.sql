@@ -8,7 +8,6 @@ CREATE TABLE players (
     image_url VARCHAR(500)
 );
 
-
 CREATE TABLE teams (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100),

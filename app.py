@@ -1,17 +1,20 @@
 from auto_import import reset_and_import_data
 from flask import Flask, render_template, request, redirect, url_for, jsonify
+from flask_socketio import SocketIO, emit
 import random
 import logging
 from db import get_db  
 
 app = Flask(__name__)
+app.config['SECRET_KEY'] = 'ipl-auction-secret-2025'
+socketio = SocketIO(app, cors_allowed_origins="*")
 
-# # Logging
-# logging.basicConfig(
-#     filename='auction_system.log',
-#     level=logging.INFO,
-#     format='%(asctime)s - %(levelname)s - %(message)s'
-# )
+# Logging
+logging.basicConfig(
+    filename='auction_system.log',
+    level=logging.INFO,
+    format='%(asctime)s - %(levelname)s - %(message)s'
+)
 
 # Global variables
 current_player = None
@@ -33,7 +36,8 @@ def load_players(status="available"):
             category,
             type,
             base_price AS price,
-            status
+            status,
+            image_url
         FROM players
         WHERE status=%s
     """, (status,))
@@ -41,7 +45,7 @@ def load_players(status="available"):
     rows = cursor.fetchall()
     players = rows
 
-    # logging.info(f"Loaded {len(players)} players with status '{status}'")
+    logging.info(f"Loaded {len(players)} players with status '{status}'")
 
     cursor.close()
     db.close()
@@ -170,6 +174,14 @@ def mark_player_sold(player_id, team, amount):
     db = get_db()
     cursor = db.cursor()
 
+    # Verify player exists before updating
+    cursor.execute("SELECT id FROM players WHERE id=%s", (player_id,))
+    if not cursor.fetchone():
+        logging.error(f"Player ID {player_id} not found in database")
+        cursor.close()
+        db.close()
+        raise ValueError(f"Player ID {player_id} does not exist")
+
     cursor.execute("UPDATE players SET status='sold' WHERE id=%s", (player_id,))
     cursor.execute("""
         INSERT INTO purchases (player_id, team_name, amount)
@@ -179,6 +191,7 @@ def mark_player_sold(player_id, team, amount):
     db.commit()
     cursor.close()
     db.close()
+    logging.info(f"Player {player_id} sold to {team} for {amount}")
 
 
 def mark_player_unsold(player_id):
@@ -223,7 +236,9 @@ def auction():
     # Select current player
     if current_player is None:
         current_player = random.choice(players)
-        # logging.info(f"Selected player: {current_player['player_name']}")
+        logging.info(f"Selected player: {current_player['player_name']}")
+        # Broadcast new player to all connected clients
+        socketio.emit('player_update', current_player)
 
     return render_template("auction.html", player=current_player, user=user)
 
@@ -289,6 +304,8 @@ def not_interested(user):
         return jsonify({"status": "no_players"})
 
     current_player = random.choice(players)
+    # Broadcast new player to all connected clients
+    socketio.emit('player_update', current_player)
     return jsonify(current_player)
 
 
@@ -313,11 +330,24 @@ def buy(user, player_name):
     if not is_valid:
         return message, 400
 
+    # Log player info for debugging
+    logging.info(f"Attempting to purchase player: {current_player['player_name']} (ID: {current_player['id']}, Type: {type(current_player['id'])})")
+    
     # Mark sold
     mark_player_sold(current_player['id'], user, bid_amount)
 
     # Deduct wallet
     update_wallet(user, bid_amount)
+
+    # Broadcast purchase notification
+    socketio.emit('purchase_notification', {
+        'player_name': current_player['player_name'],
+        'team': user,
+        'amount': bid_amount
+    })
+
+    # Broadcast wallet update
+    socketio.emit('wallet_update', load_users())
 
     # Reset player
     current_player = None
@@ -333,8 +363,22 @@ def buy(user, player_name):
 # --------------------------------------------------------
 #   START APP
 # --------------------------------------------------------
+# --------------------------------------------------------
+#   WEBSOCKET EVENTS
+# --------------------------------------------------------
+@socketio.on('connect')
+def handle_connect():
+    logging.info('Client connected')
+    emit('player_update', current_player if current_player else {})
+    emit('wallet_update', load_users())
+
+@socketio.on('disconnect')
+def handle_disconnect():
+    logging.info('Client disconnected')
+
+
 if __name__ == '__main__':
     print("\nStarting IPL Auction App...")
     reset_and_import_data()   
     load_players()            
-    app.run(host='0.0.0.0', port=8080, debug=False)
+    socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

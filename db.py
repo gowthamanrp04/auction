@@ -1,11 +1,6 @@
 import mysql.connector
+from config import Config
 
 def get_db():
-    return mysql.connector.connect(
-        host="turntable.proxy.rlwy.net",
-        user="root",
-        password="AHSscRStkYGVIkvDeuCDKJpLwSKWxMDq",
-        port=47522,
-        database="railway",
-        connection_timeout=30
-    )
+    db_config = Config.get_db_config()
+    return mysql.connector.connect(**db_config)

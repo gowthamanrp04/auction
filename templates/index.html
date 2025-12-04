@@ -1,182 +1,353 @@
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>IPL Auction Home</title>
+    <title>IPL Auction 2025 - Home</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <style>
-        body {
+        * {
             margin: 0;
             padding: 0;
-            font-family: 'Segoe UI', Arial, sans-serif;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
             background: #0a0f24;
             color: #fff;
+            overflow-x: hidden;
         }
+
         /* HEADER NAV */
         .navbar {
             width: 100%;
             height: 80px;
-            background: #11183d;
+            background: linear-gradient(135deg, #11183d 0%, #1e2a63 100%);
             display: flex;
             align-items: center;
-            padding: 0 40px;
+            padding: 0 clamp(20px, 5vw, 60px);
             justify-content: space-between;
-            border-bottom: 2px solid #1e2a63;
+            border-bottom: 2px solid rgba(255, 215, 0, 0.2);
+            position: sticky;
+            top: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
         }
+
         .navbar img {
-            height: 60px;
+            height: 50px;
+            transition: transform 0.3s ease;
         }
+
+        .navbar img:hover {
+            transform: scale(1.05);
+        }
+
         .nav-items {
             display: flex;
-            gap: 30px;
-            font-size: 1.1em;
+            gap: clamp(15px, 3vw, 30px);
+            font-size: clamp(0.9rem, 2vw, 1.1rem);
         }
+
         .nav-items a {
             color: #d7d7d7;
             text-decoration: none;
-            transition: 0.3s;
+            transition: color 0.3s ease;
+            font-weight: 500;
         }
+
         .nav-items a:hover {
-            color: #ffffff;
+            color: #ffd700;
+        }
+
+        /* NEWS TICKER */
+        .news-ticker {
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            color: #11183d;
+            width: 100%;
+            padding: 12px;
+            font-weight: 700;
+            overflow: hidden;
+            white-space: nowrap;
+            box-sizing: border-box;
+        }
+
+        .news-text {
+            display: inline-block;
+            padding-left: 100%;
+            animation: ticker 20s linear infinite;
+        }
+
+        @keyframes ticker {
+            from {
+                transform: translateX(0%);
+            }
+
+            to {
+                transform: translateX(-100%);
+            }
         }
 
         /* HERO SECTION */
         .hero {
-            height: 85vh;
-            background: url('https://resources.pulse.icc-cricket.com/Photo/2018/01/22/3eb49e68-af58-4ea0-b9f3-28abbbb0690a/ipl.jpg') center/cover no-repeat;
+            min-height: 85vh;
+            background: linear-gradient(rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.7)),
+                url('https://resources.pulse.icc-cricket.com/Photo/2018/01/22/3eb49e68-af58-4ea0-b9f3-28abbbb0690a/ipl.jpg') center/cover no-repeat;
             display: flex;
             flex-direction: column;
             justify-content: center;
             align-items: center;
-            text-shadow: 0 0 20px #000;
+            text-shadow: 0 4px 20px rgba(0, 0, 0, 0.8);
+            padding: 40px 20px;
         }
+
         .hero h1 {
-            font-size: 4em;
+            font-size: clamp(2.5rem, 8vw, 5rem);
             margin: 0;
-            color: #ffffff;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
             letter-spacing: 3px;
+            font-weight: 800;
+            margin-bottom: 10px;
         }
+
         .hero h2 {
             margin-top: 10px;
-            font-size: 1.8em;
-            color: #ffcc29;
+            font-size: clamp(1.2rem, 3vw, 2rem);
+            color: #ffffff;
+            font-weight: 600;
         }
 
         /* CARD */
         .card {
-            background: rgba(16, 22, 50, 0.9);
-            padding: 30px;
-            border-radius: 12px;
+            background: rgba(30, 42, 99, 0.95);
+            backdrop-filter: blur(10px);
+            padding: clamp(24px, 5vw, 40px);
+            border-radius: 20px;
             text-align: center;
             margin-top: 40px;
-            width: 350px;
-            box-shadow: 0 0 20px rgba(0,0,0,0.6);
+            width: 90%;
+            max-width: 450px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+            border: 2px solid rgba(255, 215, 0, 0.2);
         }
-        select, button {
+
+        .card h3 {
+            color: #ffd700;
+            margin-bottom: 20px;
+            font-size: clamp(1.3rem, 3vw, 1.8rem);
+            font-weight: 700;
+        }
+
+        select,
+        button {
             width: 100%;
-            padding: 12px;
-            font-size: 1.2em;
+            padding: 14px 20px;
+            font-size: clamp(1rem, 2.5vw, 1.2rem);
             margin-top: 15px;
-            border-radius: 8px;
+            border-radius: 12px;
             border: none;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            transition: all 0.3s ease;
         }
+
         select {
             background: #ffffff;
             color: #0a0f24;
+            cursor: pointer;
         }
+
+        select:focus {
+            outline: none;
+            box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.3);
+        }
+
         button {
-            background: #ffcc29;
+            background: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
             color: #11183d;
             cursor: pointer;
-            font-weight: bold;
-            transition: 0.3s;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            box-shadow: 0 4px 16px rgba(255, 215, 0, 0.4);
         }
+
         button:hover {
-            background: #ff9f1a;
+            transform: translateY(-2px);
+            box-shadow: 0 6px 24px rgba(255, 215, 0, 0.6);
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        /* CAROUSEL */
+        .carousel {
+            width: 100%;
+            height: clamp(200px, 40vw, 400px);
+            overflow: hidden;
+            position: relative;
+            margin-top: 20px;
+        }
+
+        .carousel-track {
+            display: flex;
+            width: 300%;
+            animation: slide 15s infinite ease-in-out;
+        }
+
+        .carousel img {
+            width: 100%;
+            height: clamp(200px, 40vw, 400px);
+            object-fit: cover;
+        }
+
+        @keyframes slide {
+            0% {
+                transform: translateX(0);
+            }
+
+            33% {
+                transform: translateX(-100%);
+            }
+
+            66% {
+                transform: translateX(-200%);
+            }
+
+            100% {
+                transform: translateX(0);
+            }
+        }
+
+        /* TEAM CARDS */
+        .team-section {
+            padding: clamp(30px, 6vw, 60px) clamp(20px, 5vw, 40px);
+            text-align: center;
+            background: linear-gradient(180deg, #0a0f24 0%, #11183d 100%);
+        }
+
+        .team-section h2 {
+            font-size: clamp(1.8rem, 4vw, 2.5rem);
+            color: #ffd700;
+            margin-bottom: 30px;
+            font-weight: 700;
+        }
+
+        .team-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: clamp(15px, 3vw, 25px);
+            margin-top: 20px;
+            max-width: 1200px;
+            margin-left: auto;
+            margin-right: auto;
+        }
+
+        .team-card {
+            background: rgba(30, 42, 99, 0.6);
+            backdrop-filter: blur(10px);
+            padding: clamp(16px, 3vw, 24px);
+            border-radius: 16px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+            transition: all 0.3s ease;
+            border: 2px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .team-card img {
+            width: clamp(70px, 15vw, 100px);
+            height: clamp(70px, 15vw, 100px);
+            object-fit: contain;
+            transition: transform 0.3s ease;
+        }
+
+        .team-card:hover {
+            transform: translateY(-8px);
+            box-shadow: 0 12px 36px rgba(255, 215, 0, 0.3);
+            border-color: rgba(255, 215, 0, 0.5);
+        }
+
+        .team-card:hover img {
+            transform: scale(1.1);
+        }
+
+        .team-card h3 {
+            color: #ffd700;
+            margin-top: 12px;
+            font-size: clamp(1rem, 2.5vw, 1.3rem);
+            font-weight: 700;
         }
 
         /* FOOTER */
         .footer {
             text-align: center;
-            padding: 20px;
+            padding: 30px 20px;
             background: #080c21;
-            margin-top: 40px;
             color: #888;
-        }
-            /* CAROUSEL */
-        .carousel {
-            width: 100%;
-            height: 300px;
-            overflow: hidden;
-            position: relative;
-            margin-top: 20px;
-        }
-        .carousel-track {
-            display: flex;
-            width: 300%;
-            animation: slide 12s infinite;
-        }
-        .carousel img {
-            width: 100%;
-            height: 300px;
-            object-fit: cover;
-        }
-        @keyframes slide {
-            0% { transform: translateX(0); }
-            33% { transform: translateX(-100%); }
-            66% { transform: translateX(-200%); }
-            100% { transform: translateX(0); }
+            font-size: clamp(0.85rem, 2vw, 1rem);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
         }
 
-        /* TEAM CARDS */
-        .team-section {
-            padding: 40px;
-            text-align: center;
+        /* Mobile Menu Toggle */
+        .menu-toggle {
+            display: none;
+            flex-direction: column;
+            gap: 5px;
+            cursor: pointer;
         }
-        .team-grid {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 25px;
-            margin-top: 20px;
-        }
-        .team-card {
-            background: #11183d;
-            padding: 20px;
-            border-radius: 12px;
-            box-shadow: 0 0 10px rgba(0,0,0,0.6);
+
+        .menu-toggle span {
+            width: 25px;
+            height: 3px;
+            background: #ffd700;
+            border-radius: 2px;
             transition: 0.3s;
         }
-        .team-card img {
-            width: 100px;
-            height: 100px;
-        }
-        .team-card:hover {
-            transform: scale(1.05);
-        }
-        .team-card h3 {
-            color: #ffcc29;
-            margin-top: 10px;
+
+        @media (max-width: 768px) {
+            .nav-items {
+                display: none;
+                position: absolute;
+                top: 80px;
+                left: 0;
+                right: 0;
+                background: #11183d;
+                flex-direction: column;
+                padding: 20px;
+                gap: 15px;
+                border-bottom: 2px solid rgba(255, 215, 0, 0.2);
+            }
+
+            .nav-items.active {
+                display: flex;
+            }
+
+            .menu-toggle {
+                display: flex;
+            }
+
+            .team-grid {
+                grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            }
         }
 
-        /* NEWS TICKER */
-        .news-ticker {
-            background: #ffcc29;
-            color: #11183d;
-            width: 100%;
-            padding: 12px;
-            font-weight: bold;
-            overflow: hidden;
-            white-space: nowrap;
-            box-sizing: border-box;
-        }
-        .news-text {
-            display: inline-block;
-            padding-left: 100%;
-            animation: ticker 12s linear infinite;
-        }
-        @keyframes ticker {
-            from { transform: translateX(0%); }
-            to { transform: translateX(-100%); }
+        @media (max-width: 480px) {
+            .navbar {
+                height: 70px;
+            }
+
+            .navbar img {
+                height: 40px;
+            }
+
+            .team-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
         }
     </style>
 </head>
@@ -185,7 +356,12 @@
     <!-- HEADER -->
     <div class="navbar">
         <img src="https://upload.wikimedia.org/wikipedia/en/4/41/Indian_Premier_League_Logo.png" alt="IPL Logo">
-        <div class="nav-items">
+        <div class="menu-toggle" onclick="toggleMenu()">
+            <span></span>
+            <span></span>
+            <span></span>
+        </div>
+        <div class="nav-items" id="nav-items">
             <a href="#">Home</a>
             <a href="#">Teams</a>
             <a href="#">Players</a>
@@ -195,7 +371,10 @@
     </div>
 
     <!-- NEWS TICKER -->
-    <div class="news-ticker"><span class="news-text">Breaking: IPL Auction 2025 • Highest Bid Expected for Star Players • Teams Preparing Their Strategies • Live Updates Coming Soon...</span></div>
+    <div class="news-ticker">
+        <span class="news-text">🏏 Breaking: IPL Auction 2025 • Highest Bid Expected for Star Players • Teams Preparing
+            Their Strategies • Live Updates Coming Soon...</span>
+    </div>
 
     <!-- HERO SECTION -->
     <div class="hero">
@@ -203,9 +382,11 @@
         <h2>Select Your Team & Join the Action</h2>
 
         <div class="card">
+            <h3>Choose Your Team</h3>
             <form action="/auction" method="get">
-                <label for="user">Choose Team</label>
-                <select name="user" id="user">
+                <label for="user" style="display: none;">Choose Team</label>
+                <select name="user" id="user" required>
+                    <option value="">-- Select a Team --</option>
                     <option>CSK</option>
                     <option>MI</option>
                     <option>RCB</option>
@@ -223,9 +404,12 @@
     <!-- CAROUSEL -->
     <div class="carousel">
         <div class="carousel-track">
-            <img src="https://images.icc-cricket.com/image/upload/t_ratio21_9-size50/prd/z5i76mxjhkqjg2d4iodw.jpg">
-            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/b7afe9cc-bbc2-4f9d-84b3-275693596e2a/GettyImages-931533287.jpg">
-            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/33ad039b-a933-45f4-8571-9634c5fdedf7/GettyImages-931533293.jpg">
+            <img src="https://images.icc-cricket.com/image/upload/t_ratio21_9-size50/prd/z5i76mxjhkqjg2d4iodw.jpg"
+                alt="IPL Action">
+            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/b7afe9cc-bbc2-4f9d-84b3-275693596e2a/GettyImages-931533287.jpg"
+                alt="IPL Celebration">
+            <img src="https://resources.pulse.icc-cricket.com/Photo/2018/03/23/33ad039b-a933-45f4-8571-9634c5fdedf7/GettyImages-931533293.jpg"
+                alt="IPL Stadium">
         </div>
     </div>
 
@@ -233,14 +417,39 @@
     <div class="team-section">
         <h2>IPL Teams</h2>
         <div class="team-grid">
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Chennai_Super_Kings_Logo.svg"><h3>CSK</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/4d/Mumbai_Indians_Logo.svg"><h3>MI</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/0/0a/Royal_Challengers_Bangalore_Logo.svg"><h3>RCB</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/41/Kolkata_Knight_Riders_Logo.svg"><h3>KKR</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/5/5c/Sunrisers_Hyderabad_Logo.svg"><h3>SRH</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/1/1d/Lucknow_Super_Giants_Logo.svg"><h3>LSG</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Gujarat_Titans_Logo.svg"><h3>GT</h3></div>
-            <div class="team-card"><img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Delhi_Capitals_Logo.svg"><h3>DC</h3></div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Chennai_Super_Kings_Logo.svg" alt="CSK">
+                <h3>Chennai Super Kings</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/4/4d/Mumbai_Indians_Logo.svg" alt="MI">
+                <h3>Mumbai Indians</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/0/0a/Royal_Challengers_Bangalore_Logo.svg"
+                    alt="RCB">
+                <h3>Royal Challengers Bangalore</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/4/41/Kolkata_Knight_Riders_Logo.svg" alt="KKR">
+                <h3>Kolkata Knight Riders</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/5/5c/Sunrisers_Hyderabad_Logo.svg" alt="SRH">
+                <h3>Sunrisers Hyderabad</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/1/1d/Lucknow_Super_Giants_Logo.svg" alt="LSG">
+                <h3>Lucknow Super Giants</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/4/4c/Gujarat_Titans_Logo.svg" alt="GT">
+                <h3>Gujarat Titans</h3>
+            </div>
+            <div class="team-card">
+                <img src="https://upload.wikimedia.org/wikipedia/en/2/2f/Delhi_Capitals_Logo.svg" alt="DC">
+                <h3>Delhi Capitals</h3>
+            </div>
         </div>
     </div>
 
@@ -248,5 +457,13 @@
     <div class="footer">
         © 2025 Indian Premier League • All Rights Reserved
     </div>
+
+    <script>
+        function toggleMenu() {
+            const navItems = document.getElementById('nav-items');
+            navItems.classList.toggle('active');
+        }
+    </script>
 </body>
+
 </html>
