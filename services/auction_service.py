@@ -28,13 +28,15 @@ class AuctionService:
         self.available_players: List[Player] = []
     
     def load_players(self, status: str = "available") -> List[Player]:
-        """Load players by status."""
+        """Load players by status and shuffle them."""
         players = self.player_repo.get_by_status(status)
+        random.shuffle(players)
         self.available_players = players
+        self.logger.info(f"Loaded and shuffled {len(players)} players with status '{status}'")
         return players
     
     def select_next_player(self) -> Optional[Player]:
-        """Select next random player for auction."""
+        """Select next player for auction by popping from the list."""
         # Load available players if empty
         if not self.available_players:
             self.load_players("available")
@@ -48,9 +50,9 @@ class AuctionService:
             self.current_player = None
             return None
         
-        # Select random player
-        self.current_player = random.choice(self.available_players)
-        self.logger.info(f"Selected player: {self.current_player.player_name}")
+        # Select next player (remove from list to avoid repetition)
+        self.current_player = self.available_players.pop()
+        self.logger.info(f"Selected player: {self.current_player.player_name}. Remaining in batch: {len(self.available_players)}")
         return self.current_player
     
     def get_current_player(self) -> Optional[Player]:
@@ -205,12 +207,7 @@ class AuctionService:
         # Reset current player
         self.current_player = None
         
-        # Reload available players
-        self.load_players("available")
-        if not self.available_players:
-            self.load_players("unsold")
-            
-        # Select next player immediately
+        # Select next player (this checks if reload is needed)
         self.select_next_player()
         
         return True, None

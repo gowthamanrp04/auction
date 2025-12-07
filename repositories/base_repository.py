@@ -7,18 +7,39 @@ import mysql.connector
 class BaseRepository(ABC):
     """Base repository with common database operations."""
     
+    _pool = None
+
     def __init__(self, db_config: dict):
         """Initialize repository with database configuration."""
         self.db_config = db_config
+        self._initialize_pool()
     
+    def _initialize_pool(self):
+        """Initialize the connection pool if it doesn't exist."""
+        if not BaseRepository._pool:
+            try:
+                # Create a connection pool with a size of 5
+                # We need to filter out arguments that pooling.MySQLConnectionPool might not accept if any,
+                # but standard dict from config should be fine for connect kwargs.
+                pool_config = self.db_config.copy()
+                pool_config['pool_name'] = 'auction_pool'
+                pool_config['pool_size'] = 5
+                
+                BaseRepository._pool = mysql.connector.pooling.MySQLConnectionPool(**pool_config)
+            except mysql.connector.Error as err:
+                 # Fallback or re-raise. For now, we'll log/print and let it fail if DB is down.
+                 print(f"Error creating connection pool: {err}")
+                 raise
+
     @contextmanager
     def get_connection(self):
-        """Context manager for database connections."""
-        conn = mysql.connector.connect(**self.db_config)
+        """Context manager for database connections from pool."""
         try:
+            conn = BaseRepository._pool.get_connection()
             yield conn
         finally:
-            conn.close()
+            if 'conn' in locals() and conn.is_connected():
+                conn.close() # Returns to pool
     
     @contextmanager
     def get_cursor(self, dictionary=True):
