@@ -1,4 +1,3 @@
-from auto_import import reset_and_import_data
 from flask import Flask, render_template, request, redirect, url_for, jsonify
 from flask_socketio import SocketIO, emit
 import random
@@ -379,6 +378,5 @@ def handle_disconnect():
 
 if __name__ == '__main__':
     print("\nStarting IPL Auction App...")
-    reset_and_import_data()   
     load_players()            
     socketio.run(app, host='0.0.0.0', port=5000, debug=False, allow_unsafe_werkzeug=True)

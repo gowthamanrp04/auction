@@ -23,8 +23,8 @@ class PurchaseRepository(BaseRepository):
             SELECT 
                 p.player_name,
                 pr.amount AS purchase_amount,
-                p.category,
-                p.type,
+                p.category AS category,
+                p.type AS type,
                 pr.purchased_at
             FROM purchases pr
             JOIN players p ON p.id = pr.player_id
@@ -51,16 +51,10 @@ class PurchaseRepository(BaseRepository):
     
     def get_category_counts(self, team_name: str) -> Dict[str, int]:
         """Get count of players purchased by category for a team."""
-        query = """
-            SELECT p.category, COUNT(*) AS count
-            FROM purchases pr
-            JOIN players p ON pr.player_id = p.id
-            WHERE pr.team_name = %s
-            GROUP BY p.category
-        """
-        rows = self.execute_query(query, (team_name,), fetch_all=True)
+        # Get all purchases with details
+        purchases = self.get_by_team(team_name)
         
-        # Initialize all categories to 0
+        # Initialize counts
         counts = {
             "overseas": 0,
             "uncapped": 0,
@@ -71,9 +65,24 @@ class PurchaseRepository(BaseRepository):
         }
         
         # Update with actual counts
-        for row in rows:
-            category = row['category'].lower().replace('-', '_').replace(' ', '_')
-            counts[category] = row['count']
+        for p in purchases:
+            # Category mapping (Role) - use independent if statements
+            cat = p.get('category', '').lower()
+            if 'batter' in cat:
+                counts['batsman'] += 1
+            if 'bowler' in cat:
+                counts['bowler'] += 1
+            if 'all' in cat and 'rounder' in cat:
+                counts['allrounder'] += 1
+            if 'wicket' in cat:
+                counts['wicket_keeper'] += 1
+                
+            # Type mapping (Status)
+            p_type = p.get('type', '').lower()
+            if 'overseas' in p_type:
+                counts['overseas'] += 1
+            if 'uncapped' in p_type:
+                counts['uncapped'] += 1
         
         return counts
     

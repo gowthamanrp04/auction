@@ -1,4 +1,4 @@
-from typing import Optional, Tuple, List
+from typing import Optional, Tuple, List, Dict
 from models.player import Player
 from models.purchase import Purchase
 from repositories.player_repository import PlayerRepository
@@ -78,42 +78,100 @@ class AuctionService:
         
         # Get squad composition
         counts = self.purchase_repo.get_category_counts(team_name)
-        total_players = sum(counts.values())
-        category = player.category.lower()
+        total_players = self.purchase_repo.count_by_team(team_name)
+        
+        # Player attributes
+        p_category = player.category.lower()
+        p_type = player.type.lower()
         
         # Maximum limits (always enforced)
         if total_players >= 25:
             return False, "You have reached the maximum squad limit of 25 players."
         
-        if category == "overseas" and counts.get("overseas", 0) >= 8:
+        if "overseas" in p_type and counts.get("overseas", 0) >= 8:
             return False, "You cannot buy more than 8 overseas players."
         
-        # Early auction (free buy mode) - no minimum requirements
-        if total_players < 16:
-            return True, None
+        # Minimum requirements check (Remaining Slots Logic)
+        # Calculate if buying this player leaves enough slots to meet all minimums
+        remaining_slots = 25 - (total_players + 1)
         
-        # Mid auction (16-19 players) - still free buy
-        if 16 <= total_players < 20:
-            return True, None
+        # Define minimum requirements
+        requirements = {
+            "uncapped": 2,
+            "wicket_keeper": 2,
+            "batsman": 3,
+            "bowler": 3,
+            "allrounder": 2
+        }
         
-        # Final auction (strict mode) - enforce minimum requirements
-        if total_players >= 20:
-            if counts.get("uncapped", 0) < 2 and category != "uncapped":
-                return False, "You must buy at least 2 uncapped players."
+        # Determine which requirements the current player fulfills
+        player_fulfills = []
+        if "uncapped" in p_type:
+            player_fulfills.append("uncapped")
+        if "wicket" in p_category:
+            player_fulfills.append("wicket_keeper")
+        if "batter" in p_category:
+            player_fulfills.append("batsman")
+        if "bowler" in p_category:
+            player_fulfills.append("bowler")
+        if "all" in p_category and "rounder" in p_category:
+            player_fulfills.append("allrounder")
+        
+        # Calculate deficits for each requirement AFTER buying this player
+        deficits = {}
+        total_deficit = 0
+        
+        for req_cat, min_count in requirements.items():
+            current_count = counts.get(req_cat, 0)
             
-            if counts.get("wicket_keeper", 0) < 2 and category != "wicket_keeper":
-                return False, "You must buy at least 2 wicket keepers."
+            # If this player fulfills this requirement, add 1 to the count
+            if req_cat in player_fulfills:
+                current_count += 1
             
-            if counts.get("batsman", 0) < 3 and category != "batsman":
-                return False, "You must buy at least 3 batsmen."
+            # Calculate remaining deficit
+            deficit = max(0, min_count - current_count)
+            if deficit > 0:
+                deficits[req_cat] = deficit
+                total_deficit += deficit
+        
+        # Check if remaining slots can cover all deficits
+        if total_deficit > remaining_slots:
+            # Build detailed error message
+            deficit_details = []
+            for cat, deficit_count in deficits.items():
+                category_name = cat.replace("_", " ").title()
+                deficit_details.append(f"{deficit_count} {category_name}")
             
-            if counts.get("bowler", 0) < 3 and category != "bowler":
-                return False, "You must buy at least 3 bowlers."
+            deficit_str = ", ".join(deficit_details)
             
-            if counts.get("allrounder", 0) < 2 and category != "allrounder":
-                return False, "You must buy at least 2 all-rounders."
+            return False, (
+                f"Cannot buy this player. After this purchase, you'll have {remaining_slots} slots left "
+                f"but still need {total_deficit} specific players: {deficit_str}. "
+                f"You must buy players that fulfill these requirements first."
+            )
         
         return True, None
+
+    def get_remaining_requirements(self, team_name: str) -> Dict[str, int]:
+        """Get remaining requirements for a team."""
+        counts = self.purchase_repo.get_category_counts(team_name)
+        
+        # Minimum requirements
+        requirements = {
+            "uncapped": 2,
+            "wicket_keeper": 2,
+            "batsman": 3,
+            "bowler": 3,
+            "allrounder": 2
+        }
+        
+        remaining = {}
+        for category, min_count in requirements.items():
+            current_count = counts.get(category, 0)
+            if current_count < min_count:
+                remaining[category] = min_count - current_count
+                
+        return remaining
     
     def purchase_player(self, player_id: int, team_name: str, bid_amount: int) -> Tuple[bool, Optional[str]]:
         """Execute player purchase."""

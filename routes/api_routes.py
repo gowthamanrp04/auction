@@ -69,3 +69,12 @@ def purchase_history(user):
         
     history = container.team_service.get_team_purchases(user)
     return jsonify(history)
+
+@api_bp.route('/requirements/<user>')
+def team_requirements(user):
+    """API endpoint to get remaining requirements for a user."""
+    if not container.auction_service:
+        container.initialize()
+        
+    requirements = container.auction_service.get_remaining_requirements(user)
+    return jsonify(requirements)
