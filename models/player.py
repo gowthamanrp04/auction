@@ -8,8 +8,8 @@ class Player:
     
     id: int
     player_name: str
-    category: str  # overseas, uncapped, capped
-    type: str  # Batter, Bowler, All-rounder, Wicketkeeper
+    category: str  # Role: Batter, Bowler, All-rounder, Wicketkeeper
+    type: str  # Status: Overseas, Uncapped, Capped
     base_price: int
     status: str  # available, sold, unsold
     image_url: Optional[str] = None
