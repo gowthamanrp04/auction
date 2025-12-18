@@ -6,6 +6,7 @@ from repositories.team_repository import TeamRepository
 from repositories.purchase_repository import PurchaseRepository
 import random
 import logging
+from config import Config
 
 
 class AuctionService:
@@ -87,23 +88,23 @@ class AuctionService:
         p_type = player.type.lower()
         
         # Maximum limits (always enforced)
-        if total_players >= 25:
-            return False, "You have reached the maximum squad limit of 25 players."
+        if total_players >= Config.MAX_SQUAD_SIZE:
+            return False, f"You have reached the maximum squad limit of {Config.MAX_SQUAD_SIZE} players."
         
-        if "overseas" in p_type and counts.get("overseas", 0) >= 8:
-            return False, "You cannot buy more than 8 overseas players."
+        if "overseas" in p_type and counts.get("overseas", 0) >= Config.MAX_OVERSEAS_PLAYERS:
+            return False, f"You cannot buy more than {Config.MAX_OVERSEAS_PLAYERS} overseas players."
         
         # Minimum requirements check (Remaining Slots Logic)
         # Calculate if buying this player leaves enough slots to meet all minimums
-        remaining_slots = 25 - (total_players + 1)
+        remaining_slots = Config.MAX_SQUAD_SIZE - (total_players + 1)
         
         # Define minimum requirements
         requirements = {
-            "uncapped": 2,
-            "wicket_keeper": 2,
-            "batsman": 3,
-            "bowler": 3,
-            "allrounder": 2
+            "uncapped": Config.MIN_UNCAPPED_PLAYERS,
+            "wicket_keeper": Config.MIN_WICKET_KEEPERS,
+            "batsman": Config.MIN_BATSMEN,
+            "bowler": Config.MIN_BOWLERS,
+            "allrounder": Config.MIN_ALLROUNDERS
         }
         
         # Determine which requirements the current player fulfills
@@ -112,12 +113,15 @@ class AuctionService:
             player_fulfills.append("uncapped")
         if "wicket" in p_category:
             player_fulfills.append("wicket_keeper")
-        if "batter" in p_category:
-            player_fulfills.append("batsman")
-        if "bowler" in p_category:
-            player_fulfills.append("bowler")
+            
+        # Role logic: All-Rounder is exclusive
         if "all" in p_category and "rounder" in p_category:
             player_fulfills.append("allrounder")
+        else:
+            if "batter" in p_category:
+                player_fulfills.append("batsman")
+            if "bowler" in p_category:
+                player_fulfills.append("bowler")
         
         # Calculate deficits for each requirement AFTER buying this player
         deficits = {}
@@ -160,11 +164,11 @@ class AuctionService:
         
         # Minimum requirements
         requirements = {
-            "uncapped": 2,
-            "wicket_keeper": 2,
-            "batsman": 3,
-            "bowler": 3,
-            "allrounder": 2
+            "uncapped": Config.MIN_UNCAPPED_PLAYERS,
+            "wicket_keeper": Config.MIN_WICKET_KEEPERS,
+            "batsman": Config.MIN_BATSMEN,
+            "bowler": Config.MIN_BOWLERS,
+            "allrounder": Config.MIN_ALLROUNDERS
         }
         
         remaining = {}

@@ -27,11 +27,11 @@ class Config:
     # Auction Rules
     MAX_SQUAD_SIZE = 25
     MAX_OVERSEAS_PLAYERS = 8
-    MIN_UNCAPPED_PLAYERS = 2
+    MIN_UNCAPPED_PLAYERS = 6
     MIN_WICKET_KEEPERS = 2
-    MIN_BATSMEN = 3
-    MIN_BOWLERS = 3
-    MIN_ALLROUNDERS = 2
+    MIN_BATSMEN = 4
+    MIN_BOWLERS = 8
+    MIN_ALLROUNDERS = 4
     STRICT_MODE_THRESHOLD = 20  # Squad size when strict rules apply
     
     @classmethod
