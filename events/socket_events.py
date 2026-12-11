@@ -19,6 +19,9 @@ def register_socket_events(socketio):
             
         # Send current state to connected client
         current_player = container.auction_service.get_current_player()
+        if not current_player:
+            # First client to connect starts the auction (previously done by the page route)
+            current_player = container.auction_service.select_next_player()
         if current_player:
             emit('player_update', current_player.to_dict())
             

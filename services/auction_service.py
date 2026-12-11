@@ -5,6 +5,7 @@ from repositories.player_repository import PlayerRepository
 from repositories.team_repository import TeamRepository
 from repositories.purchase_repository import PurchaseRepository
 import random
+import threading
 import logging
 from config import Config
 
@@ -27,6 +28,8 @@ class AuctionService:
         # Current auction state
         self.current_player: Optional[Player] = None
         self.available_players: List[Player] = []
+        # Serialises state-changing operations so concurrent bids can't double-sell
+        self._lock = threading.RLock()
     
     def load_players(self, status: str = "available") -> List[Player]:
         """Load players by status and shuffle them."""
@@ -62,6 +65,10 @@ class AuctionService:
     
     def skip_player(self) -> Optional[Player]:
         """Mark current player as not interested and select next."""
+        with self._lock:
+            return self._skip_player_locked()
+
+    def _skip_player_locked(self) -> Optional[Player]:
         if self.current_player:
             self.player_repo.update_status(self.current_player.id, "unsold")
             self.logger.info(f"Player {self.current_player.player_name} marked as unsold")
@@ -181,10 +188,18 @@ class AuctionService:
     
     def purchase_player(self, player_id: int, team_name: str, bid_amount: int) -> Tuple[bool, Optional[str]]:
         """Execute player purchase."""
+        with self._lock:
+            return self._purchase_player_locked(player_id, team_name, bid_amount)
+
+    def _purchase_player_locked(self, player_id: int, team_name: str, bid_amount: int) -> Tuple[bool, Optional[str]]:
         # Get player
         player = self.player_repo.get_by_id(player_id)
         if not player:
             return False, "Player not found"
+
+        # A concurrent request may already have sold this player / moved on
+        if player.status == "sold" or not self.current_player or self.current_player.id != player_id:
+            return False, "Player is no longer up for auction"
         
         # Validate purchase
         is_valid, error_message = self.validate_purchase(player, team_name, bid_amount)

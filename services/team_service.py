@@ -13,6 +13,19 @@ class TeamService:
         self.team_repo = team_repository
         self.purchase_repo = purchase_repository
         self.logger = logging.getLogger(__name__)
+
+    def create_team(self, name: str, password_hash: str, role: str) -> int:
+        """Create a new team with a hashed password and role."""
+        # Default wallet for new teams
+        initial_wallet = 1000000000  # Example: 100 Cr rupees
+        team = Team(id=None, name=name, wallet=initial_wallet, password_hash=password_hash, role=role)
+        team_id = self.team_repo.create_team(team)
+        self.logger.info(f"Created new team: {name} with role {role}")
+        return team_id
+    
+    def get_team_with_password(self, team_name: str) -> Optional[Team]:
+        """Get team by name, including password hash, for authentication."""
+        return self.team_repo.get_by_name(team_name)
     
     def get_all_wallets(self) -> Dict[str, int]:
         """Get all team wallets."""
@@ -42,3 +55,13 @@ class TeamService:
     def get_team_purchases(self, team_name: str) -> List[dict]:
         """Get all purchases for a team."""
         return self.purchase_repo.get_by_team(team_name)
+
+    def update_team_password(self, team_name: str, new_password_hash: str) -> None:
+        """Update a team's password hash."""
+        self.team_repo.update_password(team_name, new_password_hash)
+        self.logger.info(f"Updated password for team: {team_name}")
+
+    def update_team_role(self, team_name: str, new_role: str) -> None:
+        """Update a team's role (e.g., 'user' or 'admin')."""
+        self.team_repo.update_role(team_name, new_role)
+        self.logger.info(f"Updated role for team: {team_name} to {new_role}")

@@ -19,8 +19,8 @@ class TeamRepository(BaseRepository):
         return {row['name']: row['wallet'] for row in rows}
     
     def get_by_name(self, name: str) -> Optional[Team]:
-        """Get team by name."""
-        query = "SELECT id, name, wallet FROM teams WHERE name = %s"
+        """Get team by name, including password hash and role."""
+        query = "SELECT id, name, wallet, password_hash, role FROM teams WHERE name = %s"
         row = self.execute_query(query, (name,), fetch_one=True)
         if row:
             return Team.from_dict(row)
@@ -36,3 +36,24 @@ class TeamRepository(BaseRepository):
         query = "SELECT wallet FROM teams WHERE name = %s"
         result = self.execute_query(query, (name,), fetch_one=True)
         return result['wallet'] if result else 0
+    
+    def create_team(self, team: Team) -> int:
+        """Create a new team, including password hash and role."""
+        query = """
+            INSERT INTO teams (name, wallet, password_hash, role)
+            VALUES (%s, %s, %s, %s)
+        """
+        return self.execute_query(
+            query,
+            (team.name, team.wallet, team.password_hash, team.role)
+        )
+
+    def update_password(self, team_name: str, password_hash: str) -> None:
+        """Update a team's password hash."""
+        query = "UPDATE teams SET password_hash = %s WHERE name = %s"
+        self.execute_query(query, (password_hash, team_name))
+
+    def update_role(self, team_name: str, role: str) -> None:
+        """Update a team's role."""
+        query = "UPDATE teams SET role = %s WHERE name = %s"
+        self.execute_query(query, (role, team_name))

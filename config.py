@@ -1,4 +1,5 @@
 import os
+import secrets
 from dotenv import load_dotenv
 
 # Load environment variables
@@ -9,16 +10,16 @@ class Config:
     """Application configuration."""
     
     # Flask
-    SECRET_KEY = os.getenv('SECRET_KEY', 'ipl-auction-secret-2025')
+    SECRET_KEY = os.getenv('SECRET_KEY') or secrets.token_hex(32)
     DEBUG = os.getenv('DEBUG', 'False').lower() == 'true'
     
     # Database
     # Railway provides MYSQL* variables by default
-    DB_HOST = os.getenv('MYSQLHOST', os.getenv('DB_HOST', 'turntable.proxy.rlwy.net'))
+    DB_HOST = os.getenv('MYSQLHOST', os.getenv('DB_HOST', 'localhost'))
     DB_USER = os.getenv('MYSQLUSER', os.getenv('DB_USER', 'root'))
-    DB_PASSWORD = os.getenv('MYSQLPASSWORD', os.getenv('DB_PASSWORD', 'AHSscRStkYGVIkvDeuCDKJpLwSKWxMDq'))
-    DB_NAME = os.getenv('MYSQLDATABASE', os.getenv('DB_NAME', 'railway'))
-    DB_PORT = int(os.getenv('MYSQLPORT', os.getenv('DB_PORT', '47522')))
+    DB_PASSWORD = os.getenv('MYSQLPASSWORD', os.getenv('DB_PASSWORD', ''))
+    DB_NAME = os.getenv('MYSQLDATABASE', os.getenv('DB_NAME', 'auction'))
+    DB_PORT = int(os.getenv('MYSQLPORT', os.getenv('DB_PORT', '3306')))
     
     # Server
     HOST = '0.0.0.0'  # Always bind to 0.0.0.0 in production
@@ -33,6 +34,9 @@ class Config:
     MIN_BOWLERS = 8
     MIN_ALLROUNDERS = 4
     STRICT_MODE_THRESHOLD = 20  # Squad size when strict rules apply
+
+    # Frontend
+    FRONTEND_BUILD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'build')
     
     @classmethod
     def get_db_config(cls) -> dict:

@@ -1,8 +1,8 @@
 from flask import Blueprint
 
 # Create blueprints
-auction_bp = Blueprint('auction', __name__)
-api_bp = Blueprint('api', __name__)
+api_bp = Blueprint('api', __name__, url_prefix='/api')
+auth_bp = Blueprint('auth', __name__, url_prefix='/auth')
 
-from . import auction_routes
 from . import api_routes
+from . import auth_routes

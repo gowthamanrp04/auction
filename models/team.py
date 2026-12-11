@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Optional
 
 
 @dataclass
@@ -8,14 +9,20 @@ class Team:
     id: int
     name: str
     wallet: int  # Amount in rupees
+    password_hash: Optional[str] = None
+    role: str = 'user' # 'user' or 'admin'
     
-    def to_dict(self) -> dict:
+    def to_dict(self, include_password_hash: bool = False) -> dict:
         """Convert team to dictionary for JSON serialization."""
-        return {
+        data = {
             'id': self.id,
             'name': self.name,
-            'wallet': self.wallet
+            'wallet': self.wallet,
+            'role': self.role
         }
+        if include_password_hash:
+            data['password_hash'] = self.password_hash
+        return data
     
     @staticmethod
     def from_dict(data: dict) -> 'Team':
@@ -23,7 +30,9 @@ class Team:
         return Team(
             id=data['id'],
             name=data['name'],
-            wallet=data['wallet']
+            wallet=data['wallet'],
+            password_hash=data.get('password_hash'),
+            role=data.get('role', 'user')
         )
     
     def can_afford(self, amount: int) -> bool:

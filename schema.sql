@@ -11,7 +11,9 @@ CREATE TABLE players (
 CREATE TABLE teams (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100),
-    wallet BIGINT
+    wallet BIGINT,
+    password_hash VARCHAR(255),
+    role VARCHAR(50) DEFAULT 'user'
 );
 
 CREATE TABLE purchases (

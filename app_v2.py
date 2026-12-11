@@ -1,7 +1,8 @@
-from flask import Flask
+import os
+from flask import Flask, send_from_directory, jsonify
 from config import Config
 from extensions import socketio
-from routes import auction_bp, api_bp
+from routes import api_bp, auth_bp # Removed auction_bp
 from events import register_socket_events
 from services.container import container
 import logging
@@ -15,18 +16,37 @@ logger = logging.getLogger(__name__)
 
 def create_app():
     """Create and configure the Flask application."""
-    app = Flask(__name__)
+    app = Flask(
+        __name__,
+        static_folder=os.path.join(Config.FRONTEND_BUILD_DIR, 'static'),
+        template_folder=Config.FRONTEND_BUILD_DIR # Serve index.html from build dir
+    )
     app.config.from_object(Config)
 
     # Initialize extensions
-    socketio.init_app(app)
+    socketio.init_app(app, cors_allowed_origins="*") # Allow all origins for SocketIO
 
     # Register blueprints
-    app.register_blueprint(auction_bp)
+    # app.register_blueprint(auction_bp) # Removed auction_bp
     app.register_blueprint(api_bp)
+    app.register_blueprint(auth_bp)
 
     # Register socket events
     register_socket_events(socketio)
+
+    # Serve React App
+    @app.route('/', defaults={'path': ''})
+    @app.route('/<path:path>')
+    def serve(path):
+        if path != "" and os.path.exists(os.path.join(app.template_folder, path)):
+            return send_from_directory(app.template_folder, path)
+        else:
+            return send_from_directory(app.template_folder, 'index.html')
+            
+    # API for checking if backend is alive
+    @app.route('/api/status')
+    def status():
+        return jsonify(status="ok", message="Backend is running!")
 
     return app
 
@@ -39,5 +59,6 @@ if __name__ == '__main__':
     container.initialize()
     logger.info("Application initialized successfully")
     
-    # Run server
-    socketio.run(app, host=Config.HOST, port=Config.PORT, debug=Config.DEBUG, allow_unsafe_werkzeug=True)
+    # In a production environment, 'debug=Config.DEBUG' should be 'debug=False'.
+    # For development, we allow it to be configured.
+    socketio.run(app, host=Config.HOST, port=Config.PORT, debug=Config.DEBUG)
