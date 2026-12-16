@@ -8,13 +8,13 @@ class TeamRepository(BaseRepository):
     
     def get_all(self) -> List[Team]:
         """Get all teams."""
-        query = "SELECT id, name, wallet FROM teams"
+        query = "SELECT id, name, wallet, role FROM teams WHERE role = 'user'"
         rows = self.execute_query(query, fetch_all=True)
         return [Team.from_dict(row) for row in rows]
     
     def get_all_wallets(self) -> Dict[str, int]:
         """Get all team wallets as dictionary."""
-        query = "SELECT name, wallet FROM teams"
+        query = "SELECT name, wallet FROM teams WHERE role = 'user'"
         rows = self.execute_query(query, fetch_all=True)
         return {row['name']: row['wallet'] for row in rows}
     
@@ -57,3 +57,7 @@ class TeamRepository(BaseRepository):
         """Update a team's role."""
         query = "UPDATE teams SET role = %s WHERE name = %s"
         self.execute_query(query, (role, team_name))
+
+    def update_wallet_absolute(self, team_name: str, wallet: int) -> None:
+        """Set a team's wallet to an exact amount."""
+        self.execute_query("UPDATE teams SET wallet = %s WHERE name = %s", (wallet, team_name))

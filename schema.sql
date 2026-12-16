@@ -1,4 +1,4 @@
-CREATE TABLE players (
+CREATE TABLE IF NOT EXISTS players (
     id INT AUTO_INCREMENT PRIMARY KEY,
     player_name VARCHAR(255),
     category VARCHAR(100),
@@ -8,15 +8,15 @@ CREATE TABLE players (
     image_url VARCHAR(500)
 );
 
-CREATE TABLE teams (
+CREATE TABLE IF NOT EXISTS teams (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    name VARCHAR(100),
+    name VARCHAR(100) UNIQUE,
     wallet BIGINT,
     password_hash VARCHAR(255),
     role VARCHAR(50) DEFAULT 'user'
 );
 
-CREATE TABLE purchases (
+CREATE TABLE IF NOT EXISTS purchases (
     id INT AUTO_INCREMENT PRIMARY KEY,
     player_id INT,
     team_name VARCHAR(100),

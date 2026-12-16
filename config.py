@@ -18,7 +18,7 @@ class Config:
     DB_HOST = os.getenv('MYSQLHOST', os.getenv('DB_HOST', 'localhost'))
     DB_USER = os.getenv('MYSQLUSER', os.getenv('DB_USER', 'root'))
     DB_PASSWORD = os.getenv('MYSQLPASSWORD', os.getenv('DB_PASSWORD', ''))
-    DB_NAME = os.getenv('MYSQLDATABASE', os.getenv('DB_NAME', 'auction'))
+    DB_NAME = os.getenv('MYSQLDATABASE') or os.getenv('DB_NAME')  # no default: must be set in the environment
     DB_PORT = int(os.getenv('MYSQLPORT', os.getenv('DB_PORT', '3306')))
     
     # Server
@@ -41,6 +41,8 @@ class Config:
     @classmethod
     def get_db_config(cls) -> dict:
         """Get database configuration as dictionary."""
+        if not cls.DB_NAME:
+            raise RuntimeError("Database name is not set. Define MYSQLDATABASE (or DB_NAME) in the environment or .env file.")
         return {
             'host': cls.DB_HOST,
             'user': cls.DB_USER,

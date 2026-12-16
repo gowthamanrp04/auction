@@ -6,32 +6,6 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-@auth_bp.route('/register', methods=['POST'])
-def register():
-    data = request.get_json(silent=True) or {}
-    team_name = data.get('team_name')
-    password = data.get('password')
-    role = 'user'  # Self-registration is always a regular user; admins are promoted via /api/admin/change_role
-
-    if not team_name or not password:
-        return jsonify({'error': 'Team name and password are required'}), 400
-
-    if not container.team_service:
-        container.initialize()
-
-    # Check if team already exists
-    if container.team_service.get_team(team_name):
-        return jsonify({'error': 'Team name already registered'}), 409
-
-    hashed_password = generate_password_hash(password)
-    team_id = container.team_service.create_team(team_name, hashed_password, role)
-
-    session['team_id'] = team_id
-    session['team_name'] = team_name
-    session['role'] = role
-
-    return jsonify({'message': 'Registration successful', 'team_name': team_name, 'role': role}), 201
-
 @auth_bp.route('/login', methods=['POST'])
 def login():
     data = request.get_json(silent=True) or {}
@@ -70,3 +44,28 @@ def auth_status():
             'role': session['role']
         }), 200
     return jsonify({'logged_in': False}), 200
+
+@auth_bp.route('/change_password', methods=['POST'])
+def change_password():
+    """Let the logged-in user (admin or team) change their own password."""
+    if 'team_name' not in session:
+        return jsonify({'error': 'Unauthorized: Login required'}), 401
+
+    data = request.get_json(silent=True) or {}
+    current_password = data.get('current_password')
+    new_password = data.get('new_password')
+
+    if not current_password or not new_password:
+        return jsonify({'error': 'Current and new password are required'}), 400
+    if len(new_password) < 4:
+        return jsonify({'error': 'New password must be at least 4 characters'}), 400
+
+    if not container.team_service:
+        container.initialize()
+
+    team = container.team_service.get_team_with_password(session['team_name'])
+    if not team or not check_password_hash(team.password_hash, current_password):
+        return jsonify({'error': 'Current password is incorrect'}), 403
+
+    container.team_service.update_team_password(team.name, generate_password_hash(new_password))
+    return jsonify({'message': 'Password changed successfully'}), 200

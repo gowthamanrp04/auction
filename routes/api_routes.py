@@ -5,75 +5,37 @@ from io import StringIO
 from . import api_bp
 from services.container import container
 from extensions import socketio
+from events.socket_events import broadcast_wallets
 from utils.auth_decorators import login_required, admin_required
 
-@api_bp.route('/buy/<user>/<player_name>', methods=['POST'])
+@api_bp.route('/current_player')
 @login_required
-def buy_player(user, player_name):
-    """API endpoint to buy a player."""
+def current_player():
+    """The player currently up for auction (visible to every logged-in account)."""
     if not container.auction_service:
         container.initialize()
+    player = container.auction_service.get_current_player() or container.auction_service.select_next_player()
+    return jsonify(player.to_dict() if player else None)
 
-    # Ensure the logged-in user is the one making the purchase
-    if session.get('team_name') != user:
-        return jsonify({'error': 'Unauthorized to purchase for this team'}), 403
-
-    try:
-        bid_amount = int(request.form['bid_amount'])
-    except (KeyError, ValueError):
-        return jsonify({'error': "Invalid bid amount"}), 400
-
-    current_player = container.auction_service.get_current_player()
-    if not current_player or current_player.player_name != player_name:
-        return jsonify({'error': "Player mismatch or no current player"}), 400
-
-    success, error = container.auction_service.purchase_player(
-        player_id=current_player.id,
-        team_name=user,
-        bid_amount=bid_amount
-    )
-
-    if not success:
-        return jsonify({'error': error}), 400
-
-    # Broadcast purchase notification
-    socketio.emit('purchase_notification', {
-        'player_name': current_player.player_name,
-        'team': user,
-        'amount': bid_amount
-    })
-
-    # Broadcast wallet update
-    wallets = container.team_service.get_all_wallets()
-    socketio.emit('wallet_update', wallets)
-
-    # Broadcast new player (selected by purchase_player logic)
-    next_player = container.auction_service.get_current_player()
-    if next_player:
-        socketio.emit('player_update', next_player.to_dict())
-    
-    return jsonify({'message': 'Purchase successful'}), 200
-
-@api_bp.route('/not_interested/<user>', methods=['POST'])
+@api_bp.route('/recent_sales')
 @login_required
-def not_interested(user):
-    """API endpoint to skip a player."""
-    if not container.auction_service:
+def recent_sales():
+    """Latest sales, newest first. Sales are announced to every team, so this is public to logged-in users."""
+    if not container.purchase_repo:
         container.initialize()
+    rows = container.purchase_repo.get_all()[:15]
+    return jsonify([
+        {'team': r['team_name'], 'player_name': r['player_name'], 'amount': r['amount']} for r in rows
+    ])
 
-    # Ensure the logged-in user is associated with this action
-    if session.get('team_name') != user:
-        return jsonify({'error': 'Unauthorized to skip player for this team'}), 403
-
-    next_player = container.auction_service.skip_player()
-    
-    if not next_player:
-        return jsonify({"status": "no_players"})
-    
-    # Broadcast new player
-    socketio.emit('player_update', next_player.to_dict())
-        
-    return jsonify(next_player.to_dict())
+@api_bp.route('/my_wallet')
+@login_required
+def my_wallet():
+    """The logged-in team's own wallet."""
+    if not container.team_service:
+        container.initialize()
+    name = session.get('team_name')
+    return jsonify({'team_name': name, 'wallet': container.team_service.get_wallet_balance(name)})
 
 @api_bp.route('/purchase_history/<user>')
 @login_required
@@ -141,28 +103,106 @@ def admin_change_password():
     container.team_service.update_team_password(team_name, hashed_password)
     return jsonify({'message': f'Password for {team_name} updated successfully'}), 200
 
-@api_bp.route('/admin/change_role', methods=['POST'])
+@api_bp.route('/admin/teams', methods=['GET'])
 @admin_required
-def admin_change_role():
+def admin_list_teams():
+    if not container.team_service:
+        container.initialize()
+    return jsonify(container.team_service.list_teams())
+
+@api_bp.route('/admin/teams', methods=['POST'])
+@admin_required
+def admin_create_team():
     data = request.get_json(silent=True) or {}
-    team_name = data.get('team_name')
-    new_role = data.get('new_role')
+    name = (data.get('team_name') or '').strip()
+    password = data.get('password')
+    try:
+        wallet = int(data.get('wallet'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Wallet must be a number'}), 400
 
-    if not team_name or not new_role:
-        return jsonify({'error': 'Team name and new role are required'}), 400
-
-    if new_role not in ['user', 'admin']:
-        return jsonify({'error': 'Invalid role. Must be \'user\' or \'admin\''}), 400
+    if not name or not password:
+        return jsonify({'error': 'Team name and password are required'}), 400
+    if wallet < 0:
+        return jsonify({'error': 'Wallet cannot be negative'}), 400
+    if name.lower() == 'admin':
+        return jsonify({'error': "'admin' is a reserved name"}), 400
 
     if not container.team_service:
         container.initialize()
+    if container.team_service.get_team(name):
+        return jsonify({'error': 'Team name already exists'}), 409
 
-    team = container.team_service.get_team(team_name)
-    if not team:
+    container.team_service.create_team(name, generate_password_hash(password), 'user', wallet)
+    broadcast_wallets()
+    return jsonify({'message': f'Team {name} created'}), 201
+
+@api_bp.route('/admin/set_wallet', methods=['POST'])
+@admin_required
+def admin_set_wallet():
+    data = request.get_json(silent=True) or {}
+    name = data.get('team_name')
+    try:
+        wallet = int(data.get('wallet'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Wallet must be a number'}), 400
+    if wallet < 0:
+        return jsonify({'error': 'Wallet cannot be negative'}), 400
+
+    if not container.team_service:
+        container.initialize()
+    team = container.team_service.get_team(name) if name else None
+    if not team or team.role != 'user':
         return jsonify({'error': 'Team not found'}), 404
 
-    container.team_service.update_team_role(team_name, new_role)
-    return jsonify({'message': f'Role for {team_name} updated to {new_role} successfully'}), 200
+    container.team_service.set_wallet(name, wallet)
+    broadcast_wallets()
+    return jsonify({'message': f'Wallet for {name} updated'}), 200
+
+@api_bp.route('/admin/sell', methods=['POST'])
+@admin_required
+def admin_sell_player():
+    """Sell the current player to a team at the given price."""
+    if not container.auction_service:
+        container.initialize()
+    data = request.get_json(silent=True) or {}
+    team_name = data.get('team_name')
+    try:
+        amount = int(data.get('amount'))
+    except (TypeError, ValueError):
+        return jsonify({'error': 'Invalid amount'}), 400
+
+    team = container.team_service.get_team(team_name) if team_name else None
+    if not team or team.role != 'user':
+        return jsonify({'error': 'Team not found'}), 404
+
+    player = container.auction_service.get_current_player()
+    if not player:
+        return jsonify({'error': 'No player currently up for auction'}), 400
+
+    success, error = container.auction_service.purchase_player(
+        player_id=player.id, team_name=team_name, bid_amount=amount
+    )
+    if not success:
+        return jsonify({'error': error}), 400
+
+    socketio.emit('purchase_notification', {
+        'player_name': player.player_name, 'team': team_name, 'amount': amount
+    })
+    broadcast_wallets()
+    next_player = container.auction_service.get_current_player()
+    socketio.emit('player_update', next_player.to_dict() if next_player else None)
+    return jsonify({'message': f'{player.player_name} sold to {team_name}'}), 200
+
+@api_bp.route('/admin/skip', methods=['POST'])
+@admin_required
+def admin_skip_player():
+    """Mark the current player unsold and move to the next one."""
+    if not container.auction_service:
+        container.initialize()
+    next_player = container.auction_service.skip_player()
+    socketio.emit('player_update', next_player.to_dict() if next_player else None)
+    return jsonify(next_player.to_dict() if next_player else {'status': 'no_players'})
 
 @api_bp.route('/admin/download_purchases_csv')
 @admin_required

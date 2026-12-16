@@ -1,79 +1,56 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAuction } from '../AuctionContext';
 
 const Login = () => {
-    const [teamName, setTeamName] = useState('');
+    const [name, setName] = useState('');
     const [password, setPassword] = useState('');
     const [error, setError] = useState('');
+    const [busy, setBusy] = useState(false);
+    const { user, role, loading, refreshAuth } = useAuction();
     const navigate = useNavigate();
 
-    const handleSubmit = async (event) => {
-        event.preventDefault();
-        setError('');
+    useEffect(() => {
+        if (!loading && user) navigate(role === 'admin' ? '/admin/dashboard' : '/auction', { replace: true });
+    }, [loading, user, role, navigate]);
 
+    const submit = async (e) => {
+        e.preventDefault();
+        setError(''); setBusy(true);
         try {
-            const response = await fetch('/auth/login', {
+            const res = await fetch('/auth/login', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ team_name: teamName, password })
+                body: JSON.stringify({ team_name: name.trim(), password }),
             });
-
-            const data = await response.json();
-
-            if (response.ok) {
-                console.log('Login successful:', data);
-                // Store token/session info if needed, or rely on server-side sessions
-                if (data.role === 'admin') {
-                    navigate('/admin/dashboard'); // Redirect admin to admin dashboard
-                } else {
-                    navigate(`/auction/${teamName}`); // Redirect user to their auction page
-                }
-            } else {
-                setError(data.error || 'Login failed');
-            }
-        } catch (err) {
-            console.error('Login error:', err);
-            setError('Network error or server unreachable');
+            const data = await res.json();
+            if (res.ok) await refreshAuth();
+            else setError(data.error || 'Login failed. Check your team name and password.');
+        } catch {
+            setError('Cannot reach the server. Check your connection and try again.');
         }
+        setBusy(false);
     };
 
     return (
-        <div className="hero">
-            <div className="card">
-                <h3>Team Login</h3>
-                <form onSubmit={handleSubmit}>
-                    <div className="form-group">
-                        <label htmlFor="team-name" className="form-label">Team Name</label>
-                        <input
-                            type="text"
-                            id="team-name"
-                            className="form-input"
-                            value={teamName}
-                            onChange={(e) => setTeamName(e.target.value)}
-                            required
-                        />
-                    </div>
-                    <div className="form-group">
-                        <label htmlFor="password" className="form-label">Password</label>
-                        <input
-                            type="password"
-                            id="password"
-                            className="form-input"
-                            value={password}
-                            onChange={(e) => setPassword(e.target.value)}
-                            required
-                        />
-                    </div>
-                    {error && <p style={{ color: 'red', marginBottom: '15px' }}>{error}</p>}
-                    <button type="submit" className="btn btn-primary">Login</button>
-                </form>
-                <p style={{ marginTop: '20px', color: '#d7d7d7' }}>
-                    Don't have an account? <a href="/register" style={{ color: '#ffd700', textDecoration: 'none' }}>Register here</a>
-                </p>
-            </div>
-        </div>
+        <main className="login">
+            <section className="login-hero" aria-hidden="true">
+                <p className="login-year">2026</p>
+                <h1>Auction<br />night</h1>
+                <div className="login-balls"><i /><i /><i /></div>
+            </section>
+            <form className="login-card" onSubmit={submit}>
+                <h2>Log in to your team</h2>
+                <p className="muted">Your auctioneer gave you a team name and password.</p>
+                <label htmlFor="team">Team name</label>
+                <input id="team" value={name} onChange={(e) => setName(e.target.value)} autoComplete="username" required autoFocus />
+                <label htmlFor="pw">Password</label>
+                <input id="pw" type="password" value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+                {error && <p className="form-error" role="alert">{error}</p>}
+                <button className="btn btn-primary" disabled={busy}>{busy ? 'Logging in…' : 'Log in'}</button>
+            </form>
+        </main>
     );
 };
 
 export default Login;
-

@@ -14,10 +14,9 @@ class TeamService:
         self.purchase_repo = purchase_repository
         self.logger = logging.getLogger(__name__)
 
-    def create_team(self, name: str, password_hash: str, role: str) -> int:
-        """Create a new team with a hashed password and role."""
-        # Default wallet for new teams
-        initial_wallet = 1000000000  # Example: 100 Cr rupees
+    def create_team(self, name: str, password_hash: str, role: str, wallet: int = 1000000000) -> int:
+        """Create a new team with a hashed password, role and starting wallet."""
+        initial_wallet = wallet
         team = Team(id=None, name=name, wallet=initial_wallet, password_hash=password_hash, role=role)
         team_id = self.team_repo.create_team(team)
         self.logger.info(f"Created new team: {name} with role {role}")
@@ -65,3 +64,19 @@ class TeamService:
         """Update a team's role (e.g., 'user' or 'admin')."""
         self.team_repo.update_role(team_name, new_role)
         self.logger.info(f"Updated role for team: {team_name} to {new_role}")
+
+    def list_teams(self) -> List[dict]:
+        """List all non-admin teams (without password hashes)."""
+        return [t.to_dict() for t in self.team_repo.get_all()]
+
+    def set_wallet(self, team_name: str, wallet: int) -> None:
+        """Set a team's wallet to an exact amount."""
+        self.team_repo.update_wallet_absolute(team_name, wallet)
+        self.logger.info(f"Set wallet for {team_name} to {wallet}")
+
+    def ensure_default_admin(self, password_hash: str) -> None:
+        """Create the default 'admin' account (password 'admin') if no admin exists."""
+        if self.team_repo.get_by_name('admin'):
+            return
+        self.team_repo.create_team(Team(id=None, name='admin', wallet=0, password_hash=password_hash, role='admin'))
+        self.logger.info("Created default admin account")
