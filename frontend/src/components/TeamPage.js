@@ -73,14 +73,10 @@ const TeamPage = () => {
                             <ul className="balance">
                                 {balance.map(r => {
                                     const short = r.count < r.min;
-                                    const full = r.max != null && r.count >= r.max;
                                     return (
-                                        <li key={r.key} className={short ? 'short' : full ? 'full' : 'ok'}>
+                                        <li key={r.key} className={short ? 'short' : 'ok'}>
                                             <span className="b-label">{r.label}</span>
                                             <b className="b-count money">{r.count}</b>
-                                            <span className="b-range">
-                                                {r.max == null ? `min ${r.min}` : r.min ? `${r.min} to ${r.max}` : `max ${r.max}`}
-                                            </span>
                                         </li>
                                     );
                                 })}
