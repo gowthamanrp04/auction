@@ -29,11 +29,16 @@ class Config:
     MAX_SQUAD_SIZE = 25
     MAX_OVERSEAS_PLAYERS = 8
     MIN_UNCAPPED_PLAYERS = 6
+
+    # Role limits (a player counts in exactly one role; wicketkeepers are separate from batters)
     MIN_WICKET_KEEPERS = 2
-    MIN_BATSMEN = 4
-    MIN_BOWLERS = 8
-    MIN_ALLROUNDERS = 4
-    STRICT_MODE_THRESHOLD = 20  # Squad size when strict rules apply
+    MAX_WICKET_KEEPERS = 3
+    MIN_BATSMEN = 3
+    MAX_BATSMEN = 5
+    MIN_ALLROUNDERS = 5
+    MAX_ALLROUNDERS = 7
+    MIN_BOWLERS = 6
+    MAX_BOWLERS = 10
 
     # Frontend
     FRONTEND_BUILD_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'frontend', 'build')

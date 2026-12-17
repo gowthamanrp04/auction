@@ -97,95 +97,92 @@ class AuctionService:
         # Maximum limits (always enforced)
         if total_players >= Config.MAX_SQUAD_SIZE:
             return False, f"You have reached the maximum squad limit of {Config.MAX_SQUAD_SIZE} players."
-        
+
         if "overseas" in p_type and counts.get("overseas", 0) >= Config.MAX_OVERSEAS_PLAYERS:
             return False, f"You cannot buy more than {Config.MAX_OVERSEAS_PLAYERS} overseas players."
-        
-        # Minimum requirements check (Remaining Slots Logic)
-        # Calculate if buying this player leaves enough slots to meet all minimums
+
+        role = self.player_role(player)
+        if role:
+            limits = self.role_limits()[role]
+            if counts.get(role, 0) >= limits["max"]:
+                return False, f"You already have the maximum of {limits['max']} {limits['label']}."
+
+        # Minimum requirements (remaining slots logic): after this purchase, the empty
+        # slots must still be enough to fill every minimum the team is short on.
         remaining_slots = Config.MAX_SQUAD_SIZE - (total_players + 1)
-        
-        # Define minimum requirements
-        requirements = {
-            "uncapped": Config.MIN_UNCAPPED_PLAYERS,
-            "wicket_keeper": Config.MIN_WICKET_KEEPERS,
-            "batsman": Config.MIN_BATSMEN,
-            "bowler": Config.MIN_BOWLERS,
-            "allrounder": Config.MIN_ALLROUNDERS
-        }
-        
-        # Determine which requirements the current player fulfills
-        player_fulfills = []
+
+        after = dict(counts)
+        if role:
+            after[role] = after.get(role, 0) + 1
         if "uncapped" in p_type:
-            player_fulfills.append("uncapped")
-        if "wicket" in p_category:
-            player_fulfills.append("wicket_keeper")
-            
-        # Role logic: All-Rounder is exclusive
-        if "all" in p_category and "rounder" in p_category:
-            player_fulfills.append("allrounder")
-        else:
-            if "batter" in p_category:
-                player_fulfills.append("batsman")
-            if "bowler" in p_category:
-                player_fulfills.append("bowler")
-        
-        # Calculate deficits for each requirement AFTER buying this player
-        deficits = {}
-        total_deficit = 0
-        
-        for req_cat, min_count in requirements.items():
-            current_count = counts.get(req_cat, 0)
-            
-            # If this player fulfills this requirement, add 1 to the count
-            if req_cat in player_fulfills:
-                current_count += 1
-            
-            # Calculate remaining deficit
-            deficit = max(0, min_count - current_count)
-            if deficit > 0:
-                deficits[req_cat] = deficit
-                total_deficit += deficit
-        
-        # Check if remaining slots can cover all deficits
-        if total_deficit > remaining_slots:
-            # Build detailed error message
-            deficit_details = []
-            for cat, deficit_count in deficits.items():
-                category_name = cat.replace("_", " ").title()
-                deficit_details.append(f"{deficit_count} {category_name}")
-            
-            deficit_str = ", ".join(deficit_details)
-            
+            after["uncapped"] = after.get("uncapped", 0) + 1
+
+        role_deficits = {
+            r: lim["min"] - after.get(r, 0)
+            for r, lim in self.role_limits().items()
+            if after.get(r, 0) < lim["min"]
+        }
+        uncapped_deficit = max(0, Config.MIN_UNCAPPED_PLAYERS - after.get("uncapped", 0))
+
+        # Roles are exclusive so their deficits add up; uncapped overlaps with a role,
+        # so it only needs its own slots to be available.
+        needed_slots = max(sum(role_deficits.values()), uncapped_deficit)
+        if needed_slots > remaining_slots:
+            details = [f"{n} {self.role_limits()[r]['label']}" for r, n in role_deficits.items()]
+            if uncapped_deficit:
+                details.append(f"{uncapped_deficit} uncapped")
             return False, (
                 f"Cannot buy this player. After this purchase, you'll have {remaining_slots} slots left "
-                f"but still need {total_deficit} specific players: {deficit_str}. "
+                f"but still need: {', '.join(details)}. "
                 f"You must buy players that fulfill these requirements first."
             )
-        
+
         return True, None
 
-    def get_remaining_requirements(self, team_name: str) -> Dict[str, int]:
-        """Get remaining requirements for a team."""
-        counts = self.purchase_repo.get_category_counts(team_name)
-        
-        # Minimum requirements
-        requirements = {
-            "uncapped": Config.MIN_UNCAPPED_PLAYERS,
-            "wicket_keeper": Config.MIN_WICKET_KEEPERS,
-            "batsman": Config.MIN_BATSMEN,
-            "bowler": Config.MIN_BOWLERS,
-            "allrounder": Config.MIN_ALLROUNDERS
+    @staticmethod
+    def role_limits() -> Dict[str, Dict]:
+        """Min/max per role, keyed the same way as purchase_repo.get_category_counts."""
+        return {
+            "wicket_keeper": {"label": "wicketkeepers", "min": Config.MIN_WICKET_KEEPERS, "max": Config.MAX_WICKET_KEEPERS},
+            "batsman": {"label": "batters", "min": Config.MIN_BATSMEN, "max": Config.MAX_BATSMEN},
+            "allrounder": {"label": "all-rounders", "min": Config.MIN_ALLROUNDERS, "max": Config.MAX_ALLROUNDERS},
+            "bowler": {"label": "bowlers", "min": Config.MIN_BOWLERS, "max": Config.MAX_BOWLERS},
         }
-        
+
+    @staticmethod
+    def player_role(player: Player) -> Optional[str]:
+        """The single role a player fills, matching purchase_repo.get_category_counts."""
+        cat = (player.category or "").lower()
+        if "wicket" in cat:
+            return "wicket_keeper"
+        if "all" in cat and "rounder" in cat:
+            return "allrounder"
+        if "batter" in cat or "batsman" in cat:
+            return "batsman"
+        if "bowler" in cat:
+            return "bowler"
+        return None
+
+    def get_remaining_requirements(self, team_name: str) -> Dict[str, int]:
+        """Minimums a team still has to meet."""
+        counts = self.purchase_repo.get_category_counts(team_name)
         remaining = {}
-        for category, min_count in requirements.items():
-            current_count = counts.get(category, 0)
-            if current_count < min_count:
-                remaining[category] = min_count - current_count
-                
+        for role, lim in self.role_limits().items():
+            if counts.get(role, 0) < lim["min"]:
+                remaining[role] = lim["min"] - counts.get(role, 0)
+        if counts.get("uncapped", 0) < Config.MIN_UNCAPPED_PLAYERS:
+            remaining["uncapped"] = Config.MIN_UNCAPPED_PLAYERS - counts.get("uncapped", 0)
         return remaining
-    
+
+    def get_squad_balance(self, team_name: str) -> Dict[str, Dict]:
+        """Count, min and max for each role plus overseas/uncapped, for the team page."""
+        counts = self.purchase_repo.get_category_counts(team_name)
+        out = {r: {"label": l["label"], "count": counts.get(r, 0), "min": l["min"], "max": l["max"]}
+               for r, l in self.role_limits().items()}
+        out["uncapped"] = {"label": "uncapped", "count": counts.get("uncapped", 0), "min": Config.MIN_UNCAPPED_PLAYERS, "max": None}
+        out["overseas"] = {"label": "overseas", "count": counts.get("overseas", 0), "min": 0, "max": Config.MAX_OVERSEAS_PLAYERS}
+        return out
+
     def purchase_player(self, player_id: int, team_name: str, bid_amount: int) -> Tuple[bool, Optional[str]]:
         """Execute player purchase."""
         with self._lock:

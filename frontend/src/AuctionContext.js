@@ -16,6 +16,7 @@ export const AuctionProvider = ({ children }) => {
     const [auctionDone, setAuctionDone] = useState(false);
     const [wallets, setWallets] = useState({});
     const [sales, setSales] = useState([]);
+    const [saleCount, setSaleCount] = useState(0);
     const [lastSale, setLastSale] = useState(null);
     const saleTimer = useRef(null);
     const saleActive = useRef(false);
@@ -42,7 +43,7 @@ export const AuctionProvider = ({ children }) => {
         if (!auth.user) return undefined;
         let alive = true;
 
-        fetch('/api/recent_sales').then(r => r.ok ? r.json() : []).then(d => alive && setSales(d)).catch(() => {});
+        if (auth.role === 'admin') fetch('/api/recent_sales').then(r => r.ok ? r.json() : []).then(d => alive && setSales(d)).catch(() => {});
 
         const socket = io();
         socket.on('connect', () => setConnected(true));
@@ -58,7 +59,8 @@ export const AuctionProvider = ({ children }) => {
         socket.on('purchase_notification', (s) => {
             const sale = { ...s, id: Date.now() };
             playSale(auth.role !== 'admin' && s.team === auth.user);
-            setSales((prev) => [{ team: s.team, player_name: s.player_name, amount: s.amount }, ...prev].slice(0, 15));
+            setSaleCount((n) => n + 1);
+            if (auth.role === 'admin') setSales((prev) => [{ team: s.team, player_name: s.player_name, amount: s.amount }, ...prev].slice(0, 15));
             setLastSale(sale);
             saleActive.current = true;
             clearTimeout(saleTimer.current);
@@ -80,7 +82,7 @@ export const AuctionProvider = ({ children }) => {
     }, [auth.user, auth.role]);
 
     return (
-        <Ctx.Provider value={{ ...auth, refreshAuth, logout, connected, player, stagePlayer, auctionDone, wallets, sales, lastSale }}>
+        <Ctx.Provider value={{ ...auth, refreshAuth, logout, connected, player, stagePlayer, auctionDone, wallets, sales, saleCount, lastSale }}>
             {children}
         </Ctx.Provider>
     );

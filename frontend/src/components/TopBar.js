@@ -4,25 +4,26 @@ import { useAuction } from '../AuctionContext';
 import { teamColor, inkOn, formatPrice } from '../theme';
 import { isMuted, setMuted } from '../sound';
 
-const Ticker = ({ sales }) => {
-    if (sales.length === 0) {
-        return <div className="ticker"><span className="ticker-idle">No sales yet. The first lot is about to open.</span></div>;
+const Ticker = ({ wallets }) => {
+    const names = Object.keys(wallets).sort((a, b) => a.localeCompare(b));
+    if (names.length === 0) {
+        return <div className="ticker"><span className="ticker-idle">Waiting for teams to join.</span></div>;
     }
-    const items = sales.slice(0, 10).map((s, i) => (
-        <span className="ticker-item" key={i}>
-            <i style={{ background: teamColor(s.team) }} />
-            <span><b>{s.player_name}</b> to {s.team} for {formatPrice(s.amount)}</span>
+    const items = names.map((name) => (
+        <span className="ticker-item" key={name}>
+            <i style={{ background: teamColor(name) }} />
+            <span><b>{name}</b> {formatPrice(wallets[name])} left</span>
         </span>
     ));
     return (
-        <div className="ticker" aria-label="Latest sales">
+        <div className="ticker" aria-label="Team wallets">
             <div className="ticker-track">{items}{items}</div>
         </div>
     );
 };
 
 const TopBar = () => {
-    const { user, role, logout, connected, sales } = useAuction();
+    const { user, role, logout, connected, wallets } = useAuction();
     const navigate = useNavigate();
     const [muted, setMutedState] = useState(isMuted());
     const toggleSound = () => { setMuted(!muted); setMutedState(!muted); };
@@ -46,7 +47,7 @@ const TopBar = () => {
                     <button className="btn btn-ghost" onClick={async () => { await logout(); navigate('/login'); }}>Log out</button>
                 </div>
             </div>
-            <Ticker sales={sales} />
+            <Ticker wallets={wallets} />
         </header>
     );
 };

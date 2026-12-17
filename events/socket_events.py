@@ -14,11 +14,8 @@ def team_room(team_name: str) -> str:
 
 
 def broadcast_wallets():
-    """Send wallets privately: the admin gets every wallet, each team only its own."""
-    wallets = container.team_service.get_all_wallets()
-    socketio.emit('wallet_update', wallets, to=ADMIN_ROOM)
-    for name, balance in wallets.items():
-        socketio.emit('wallet_update', {name: balance}, to=team_room(name))
+    """Send every team's wallet balance to every logged-in client (shown in the ticker)."""
+    socketio.emit('wallet_update', container.team_service.get_all_wallets())
 
 
 def register_socket_events(socketio):
@@ -45,12 +42,7 @@ def register_socket_events(socketio):
             current_player = container.auction_service.select_next_player()
         emit('player_update', current_player.to_dict() if current_player else None)
 
-        wallets = container.team_service.get_all_wallets()
-        if session.get('role') == 'admin':
-            emit('wallet_update', wallets)
-        else:
-            name = session['team_name']
-            emit('wallet_update', {name: wallets.get(name, 0)})
+        emit('wallet_update', container.team_service.get_all_wallets())
 
     @socketio.on('disconnect')
     def handle_disconnect():

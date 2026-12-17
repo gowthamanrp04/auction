@@ -66,23 +66,18 @@ class PurchaseRepository(BaseRepository):
         
         # Update with actual counts
         for p in purchases:
-            # Category mapping (Role) - use independent if statements
+            # Each player counts in exactly one role. Wicketkeeper comes first so a
+            # "Wicketkeeper Batter" is a wicketkeeper only, never also a batter.
             cat = p.get('category', '').lower()
-            
-            # All-rounders are mutually exclusive from batsmen and bowlers
-            if 'all' in cat and 'rounder' in cat:
-                counts['allrounder'] += 1
-            else:
-                # Only check specific roles if NOT an all-rounder
-                if 'batter' in cat:
-                    counts['batsman'] += 1
-                if 'bowler' in cat:
-                    counts['bowler'] += 1
-            
-            # Wicket keeper is independent (can be a batter-wk or just wk)
             if 'wicket' in cat:
                 counts['wicket_keeper'] += 1
-                
+            elif 'all' in cat and 'rounder' in cat:
+                counts['allrounder'] += 1
+            elif 'batter' in cat or 'batsman' in cat:
+                counts['batsman'] += 1
+            elif 'bowler' in cat:
+                counts['bowler'] += 1
+
             # Type mapping (Status)
             p_type = p.get('type', '').lower()
             if 'overseas' in p_type:

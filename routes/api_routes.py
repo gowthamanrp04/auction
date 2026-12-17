@@ -18,9 +18,9 @@ def current_player():
     return jsonify(player.to_dict() if player else None)
 
 @api_bp.route('/recent_sales')
-@login_required
+@admin_required
 def recent_sales():
-    """Latest sales, newest first. Sales are announced to every team, so this is public to logged-in users."""
+    """Latest sales, newest first. Admin only: teams never see who bought whom."""
     if not container.purchase_repo:
         container.initialize()
     rows = container.purchase_repo.get_all()[:15]
@@ -64,6 +64,16 @@ def team_requirements(user):
 
     requirements = container.auction_service.get_remaining_requirements(user)
     return jsonify(requirements)
+
+@api_bp.route('/squad_balance/<user>')
+@login_required
+def squad_balance(user):
+    """Count, min and max per role for one team (the team itself or the admin)."""
+    if not container.auction_service:
+        container.initialize()
+    if session.get('team_name') != user and session.get('role') != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    return jsonify(container.auction_service.get_squad_balance(user))
 
 # Admin-only routes
 @api_bp.route('/admin/all_wallets')

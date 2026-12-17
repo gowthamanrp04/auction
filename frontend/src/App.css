@@ -264,3 +264,12 @@ select option { color: #10241C; }
 .admin-page .btn-sell { padding: .95rem 1.2rem; }
 .admin-page .stamp b { font-size: clamp(3.5rem, 10vw, 5.5rem); }
 .admin-page .desk-actions { position: sticky; bottom: 0; z-index: 5; background: var(--turf-2); padding: .6rem 0 .2rem; box-shadow: 0 -10px 14px -6px var(--turf-2); }
+
+.balance { list-style: none; margin: 0; padding: 0; display: grid; gap: .35rem; }
+.balance li { display: grid; grid-template-columns: 1fr auto 6.5rem; gap: .6rem; align-items: baseline; padding: .35rem .6rem; border-radius: 8px; background: var(--turf); border: 2px solid transparent; }
+.balance .b-label { text-transform: capitalize; font-weight: 600; }
+.balance .b-count { font-size: 1.2rem; }
+.balance .b-range { font-size: .8rem; opacity: .75; text-align: right; }
+.balance li.short { border: 2px dashed var(--bail); }
+.balance li.short .b-count { color: var(--bail); }
+.balance li.full { border-color: var(--seam); }
