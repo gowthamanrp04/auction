@@ -129,10 +129,12 @@ class SuggestionService:
             return ctx
 
         role = pm.role_of(player.category)
-        pool_left = sum(
-            1 for p in self.player_repo.get_by_status('available')
-            if p.id != player.id and pm.role_of(p.category) == role
-        )
+        # Players still to come. Once the first round is over the auction replays the unsold players,
+        # so in that round the unsold pool is what is left, not the (now empty) available pool.
+        waiting = [p for p in self.player_repo.get_by_status('available') if p.id != player.id]
+        if not waiting:
+            waiting = [p for p in self.player_repo.get_by_status('unsold') if p.id != player.id]
+        pool_left = sum(1 for p in waiting if pm.role_of(p.category) == role)
         p_type = (player.type or '').lower()
         ctx['player_info'] = {
             'id': player.id, 'name': player.player_name, 'category': player.category, 'type': player.type,
