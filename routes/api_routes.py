@@ -75,6 +75,19 @@ def squad_balance(user):
         return jsonify({'error': 'Unauthorized'}), 403
     return jsonify(container.auction_service.get_squad_balance(user))
 
+@api_bp.route('/suggestion/<user>')
+@login_required
+def team_suggestion(user):
+    """Buy / skip advice for the player on the stage (the team itself or the admin). On for every team."""
+    if not container.suggestion_service:
+        container.initialize()
+    if session.get('team_name') != user and session.get('role') != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    team = container.team_service.get_team(user)
+    if not team or team.role != 'user':
+        return jsonify({'error': 'Team not found'}), 404
+    return jsonify(container.suggestion_service.get_suggestion(user))
+
 @api_bp.route('/analytics/<user>')
 @login_required
 def team_analytics(user):

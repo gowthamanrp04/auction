@@ -114,6 +114,7 @@ const TeamPage = () => {
 
             <footer className="team-foot">
                 <Link className="analytics-link" to={`/auction/${encodeURIComponent(viewTeam)}/analytics`}>View analytics &rarr;</Link>
+                <Link className="analytics-link" to={`/auction/${encodeURIComponent(viewTeam)}/suggestions`}>Buy suggestions &rarr;</Link>
             </footer>
         </main>
     );

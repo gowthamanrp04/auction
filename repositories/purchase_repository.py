@@ -50,6 +50,20 @@ class PurchaseRepository(BaseRepository):
         """
         return self.execute_query(query, (team_name,), fetch_all=True)
 
+    def get_training_rows(self) -> List[dict]:
+        """Every sale in the auction, oldest first, with what the price model learns from."""
+        query = """
+            SELECT
+                p.category AS category,
+                p.type AS type,
+                p.base_price AS base_price,
+                pr.amount AS amount
+            FROM purchases pr
+            JOIN players p ON p.id = pr.player_id
+            ORDER BY pr.purchased_at ASC, pr.id ASC
+        """
+        return self.execute_query(query, fetch_all=True)
+
     def get_team_totals(self) -> List[dict]:
         """Per-team totals for every team (including teams with no buys yet)."""
         query = """

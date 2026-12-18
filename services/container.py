@@ -3,6 +3,7 @@ from config import Config
 from werkzeug.security import generate_password_hash
 from repositories import PlayerRepository, TeamRepository, PurchaseRepository
 from services import AuctionService, PlayerService, TeamService
+from services.suggestion_service import SuggestionService
 from utils import Database
 
 class ServiceContainer:
@@ -15,6 +16,7 @@ class ServiceContainer:
         self.player_service = None
         self.team_service = None
         self.purchase_repo = None
+        self.suggestion_service = None
     
     @classmethod
     def get_instance(cls):
@@ -39,6 +41,7 @@ class ServiceContainer:
         self.team_service = TeamService(team_repo, purchase_repo)
         self.auction_service = AuctionService(player_repo, team_repo, purchase_repo)
         self.purchase_repo = purchase_repo
+        self.suggestion_service = SuggestionService(self.auction_service, purchase_repo, player_repo, team_repo)
         self.team_service.ensure_default_admin(generate_password_hash('admin'))
 
     @staticmethod
