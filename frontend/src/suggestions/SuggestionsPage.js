@@ -7,6 +7,8 @@ import { teamColor, inkOn, formatPrice } from '../theme';
 const CR = 10000000;
 const ACC = '#F2C14E', WARN = '#FF6B5B', GRID = 'rgba(234,244,228,.12)';
 const BALANCE_ORDER = ['wicket_keeper', 'batsman', 'allrounder', 'bowler', 'uncapped', 'overseas'];
+const DEMAND = { low: 'Low', medium: 'Medium', high: 'High' };
+const RISK = { none: 'none', low: 'low', elevated: 'elevated', high: 'high' };
 const CONF = { low: 'Low', medium: 'Medium', high: 'High' };
 
 // Standard normal curve up to z (Abramowitz and Stegun 26.2.17)
@@ -64,7 +66,7 @@ const PriceCurve = ({ est, bid, safe }) => {
             </>}
             {safe > 0 && inView(safe) && <>
                 <line x1={x(safe)} x2={x(safe)} y1={T} y2={H - B} stroke={WARN} strokeDasharray="2 3" />
-                <text className="halo" x={x(safe) + 4} y={T + 40} style={{ fill: WARN }}>safe ceiling</text>
+                <text className="halo" x={x(safe) + 4} y={T + 40} style={{ fill: WARN }}>max bid</text>
             </>}
         </svg>
     );
@@ -76,6 +78,7 @@ const SuggestionsPage = () => {
     const [data, setData] = useState(null);
     const [error, setError] = useState(false);
     const [bid, setBid] = useState(null);
+    const [sc, setSc] = useState(null);
     const stageId = player ? player.id : null;
 
     // Reload when the player on the stage changes and after every sale (the model learns from each one)
@@ -95,6 +98,19 @@ const SuggestionsPage = () => {
     useEffect(() => {
         if (est) setBid(Math.max(est.base_price, Math.round(est.median / 1000000) * 1000000));
     }, [playerId]); // eslint-disable-line react-hooks/exhaustive-deps
+
+    // Private "if I win him at this price" check, asked of the server a moment after the slider stops
+    useEffect(() => {
+        if (!playerId || !bid || !viewTeam) { setSc(null); return undefined; }
+        let alive = true;
+        const t = setTimeout(() => {
+            fetch(`/api/suggestion/${encodeURIComponent(viewTeam)}/scenario?bid=${bid}`)
+                .then(r => (r.ok ? r.json() : Promise.reject()))
+                .then(d => alive && setSc(d))
+                .catch(() => alive && setSc(null));
+        }, 200);
+        return () => { alive = false; clearTimeout(t); };
+    }, [playerId, bid, viewTeam, saleCount]);
 
     const chance = useMemo(() => (est && bid ? cdf((Math.log(bid / est.base_price) - est.mu) / est.sd) : null), [est, bid]);
 
@@ -128,7 +144,7 @@ const SuggestionsPage = () => {
     if (error) return <main className="page">{banner}<section className="panel"><p className="muted">Could not load suggestions. Please refresh.</p></section></main>;
     if (!data) return <main className="page">{banner}<p className="muted">Loading suggestions&hellip;</p></main>;
 
-    const { model, player: pl, verdict: v, similar } = data;
+    const { model, player: pl, verdict: v, similar, demand: dm } = data;
     const squad = BALANCE_ORDER.filter(k => data.squad[k]).map(k => ({ key: k, ...data.squad[k] }));
     const maxBid = est ? Math.max(est.base_price, Math.ceil((est.high * 1.5) / 1000000) * 1000000) : 0;
 
@@ -139,9 +155,14 @@ const SuggestionsPage = () => {
             <div className="sg-stats">
                 <div><small>Sales learned</small><b>{model.sales}</b></div>
                 <div><small>Confidence</small><span className={`sg-badge ${model.confidence}`}>{CONF[model.confidence]}</span></div>
-                <div><small>Typical miss</small><b>{model.typical_miss == null ? '–' : `±${pct(model.typical_miss)}`}</b></div>
+                <div><small>Typical miss{model.miss_source === 'live record' ? ' (live)' : ''}</small><b>{model.typical_miss == null ? '–' : `±${pct(model.typical_miss)}`}</b></div>
                 <div><small>Price spread (80%)</small><b>×{model.spread.toFixed(2)} / ÷{model.spread.toFixed(2)}</b></div>
             </div>
+            {model.accuracy && (
+                <p className="sg-acc">Live record: <b>{model.accuracy.n}</b> sales predicted before they happened. The actual price landed inside the range <b>{pct(model.accuracy.in_range)}</b> of the time, typically <b>{pct(model.accuracy.typical_miss)}</b> off
+                    {model.accuracy.n >= 5 && Math.abs(model.accuracy.bias) >= 0.1 ? (model.accuracy.bias > 0 ? ', and the model has been running too high.' : ', and the model has been running too low.') : '.'}</p>
+            )}
+            {model.unusual_sales > 0 && <p className="an-note">{model.unusual_sales} unusual sale{model.unusual_sales === 1 ? '' : 's'} (far from the usual pattern) counted for less so one freak price does not skew the estimate.</p>}
             {model.sales < 20 && <p className="an-note">Early in the auction the estimate leans on typical premiums, so treat the range as rough. It sharpens as sales come in.</p>}
         </div>
     );
@@ -174,11 +195,25 @@ const SuggestionsPage = () => {
                     <ul className="sg-why">{v.reasons.map((r, i) => <li key={i} className={r.tone}>{r.text}</li>)}</ul>
                     <div className="sg-nums">
                         <div><small>Likely price (80% range)</small><b className="money">{est$(est.low)} – {est$(est.high)}</b></div>
-                        <div><small>Max safe bid</small><b className="money">{formatPrice(v.max_safe_bid)}</b></div>
+                        <div><small>Recommended max bid</small><b className="money">{v.recommended_max_bid ? formatPrice(v.recommended_max_bid) : '–'}</b></div>
                         <div><small>Wallet after</small><b className="money">{v.wallet_after == null ? '–' : est$(v.wallet_after)}</b></div>
                     </div>
+                    {v.hard_ceiling > 0 && v.label !== 'SKIP' && <p className="an-note">Squad-safe limit {formatPrice(v.hard_ceiling)}: the most you could pay and still afford the minimum players you must buy.</p>}
                 </div>
             </div>
+
+            {dm && (
+                <div className="an-card sg-demand" style={{ marginTop: '.8rem' }}>
+                    <div className="sg-dhead"><h3>Competition for this player</h3><span className={`sg-badge ${dm.level}`}>{DEMAND[dm.level]}</span></div>
+                    <p className="an-sub">Counts only. Other teams' names and money stay private.</p>
+                    <div className="sg-stats three">
+                        <div><small>Other teams</small><b>{dm.others}</b></div>
+                        <div><small>Can afford him</small><b>{dm.can_buy}</b></div>
+                        <div><small>Still need this role</small><b>{dm.keen}</b></div>
+                    </div>
+                    <p className="sg-chance">{dm.text}</p>
+                </div>
+            )}
 
             <div className="an-card" style={{ marginTop: '.8rem' }}>
                 <h3>How the price estimate is built</h3>
@@ -196,15 +231,32 @@ const SuggestionsPage = () => {
                 </div>
 
                 <h3 style={{ marginTop: '1rem' }}>Where the final price is likely to land</h3>
-                <PriceCurve est={est} bid={bid || est.median} safe={v.hard_ceiling} />
+                <PriceCurve est={est} bid={bid || est.median} safe={v.recommended_max_bid} />
                 <div className="sg-bid">
                     <label htmlFor="bidr">Test a bid</label>
                     <input id="bidr" type="range" min={est.base_price} max={maxBid} step="1000000" value={bid || est.median} onChange={(e) => setBid(+e.target.value)} />
                     <b className="money">{formatPrice(bid || 0)}</b>
                 </div>
                 {chance != null && (
-                    <p className="sg-chance">Chance the final price stays at or under <b>{formatPrice(bid)}</b>: <b>{pct(chance)}</b>
-                        {bid > v.hard_ceiling && <span className="over"> &middot; above your safe ceiling of {formatPrice(v.hard_ceiling)}</span>}</p>
+                    <p className="sg-chance">Chance the final price stays at or under <b>{formatPrice(bid)}</b>: <b>{pct(chance)}</b></p>
+                )}
+                {sc && (
+                    <div className="sg-scn">
+                        <h4>If you win him at {formatPrice(sc.bid)}</h4>
+                        {!sc.legal && <p className="sg-bad">Not allowed: {sc.error}</p>}
+                        <div className="sg-stats three">
+                            <div><small>Wallet after</small><b className="money">{formatPrice(sc.wallet_after)}</b></div>
+                            <div><small>Slots left</small><b>{sc.slots_after}</b>{sc.slots_after > 0 && <em> {est$(sc.per_slot_after)} each</em>}</div>
+                            <div><small>Share of wallet</small><b>{pct(sc.share_of_wallet)}</b></div>
+                        </div>
+                        <p className={`sg-risk ${sc.risk.level}`}><b>Overpayment risk: {RISK[sc.risk.level]}.</b> {sc.risk.text} ({sc.premium.toFixed(1)}× base){!sc.within_recommended && sc.legal ? ` Above your recommended max of ${formatPrice(sc.recommended_max_bid)}.` : ''}</p>
+                        {sc.still_needed > 0 && <p className={sc.minimums_reachable ? 'an-note' : 'sg-bad'}>You would still need {sc.still_needed} more player{sc.still_needed === 1 ? '' : 's'} for your minimums{sc.minimums_reachable ? '.' : ', which this bid leaves you unable to afford or fit.'}</p>}
+                        <div className="sg-squad">
+                            {sc.after.map(r => (
+                                <span key={r.label} className={r.short || r.over ? 'short' : ''}>{r.label} <b>{r.count}</b><em>{r.max == null ? `min ${r.min}` : r.min ? `${r.min}–${r.max}` : `max ${r.max}`}</em></span>
+                            ))}
+                        </div>
+                    </div>
                 )}
                 <p className="an-note">This is the price a typical player like this fetches. It cannot see what other rooms will bid on the night.</p>
             </div>

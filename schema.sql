@@ -24,3 +24,14 @@ CREATE TABLE IF NOT EXISTS purchases (
     purchased_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (player_id) REFERENCES players(id)
 );
+
+CREATE TABLE IF NOT EXISTS predictions (
+    player_id INT PRIMARY KEY,
+    model_sales INT,
+    median BIGINT,
+    low BIGINT,
+    high BIGINT,
+    mu DOUBLE,
+    sd DOUBLE,
+    predicted_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+);

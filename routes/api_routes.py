@@ -1,6 +1,7 @@
 from flask import jsonify, request, session, Response
 from werkzeug.security import generate_password_hash
 import csv
+import logging
 from io import StringIO
 from . import api_bp
 from services.container import container
@@ -87,6 +88,28 @@ def team_suggestion(user):
     if not team or team.role != 'user':
         return jsonify({'error': 'Team not found'}), 404
     return jsonify(container.suggestion_service.get_suggestion(user))
+
+@api_bp.route('/suggestion/<user>/scenario')
+@login_required
+def team_scenario(user):
+    """'If I win him at this price': private to the asking team (or the admin)."""
+    if not container.suggestion_service:
+        container.initialize()
+    if session.get('team_name') != user and session.get('role') != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    team = container.team_service.get_team(user)
+    if not team or team.role != 'user':
+        return jsonify({'error': 'Team not found'}), 404
+    try:
+        bid = int(request.args.get('bid', ''))
+    except ValueError:
+        return jsonify({'error': 'Invalid bid'}), 400
+    if bid <= 0:
+        return jsonify({'error': 'Invalid bid'}), 400
+    result = container.suggestion_service.scenario(user, bid)
+    if result is None:
+        return jsonify({'error': 'No player currently up for auction'}), 400
+    return jsonify(result)
 
 @api_bp.route('/analytics/<user>')
 @login_required
@@ -215,6 +238,11 @@ def admin_sell_player():
     player = container.auction_service.get_current_player()
     if not player:
         return jsonify({'error': 'No player currently up for auction'}), 400
+
+    try:
+        container.suggestion_service.record_prediction(player)
+    except Exception:
+        logging.getLogger(__name__).exception("Could not record the price prediction (sale continues)")
 
     success, error = container.auction_service.purchase_player(
         player_id=player.id, team_name=team_name, bid_amount=amount

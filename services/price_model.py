@@ -7,6 +7,10 @@ It predicts the *premium* a player fetches over his base price:
 
 Fitted by ridge regression, pulled towards sensible starting values. With few sales the starting
 values dominate (so early advice is not wild); as sales come in, the data takes over.
+
+Outlier handling: a freak sale (a bidding war, or a bargain) would drag a plain fit towards itself.
+So the fit is repeated with Huber weights: sales far from the pattern count for less, and the
+spread used for price ranges ignores how far out they are. They are counted and reported.
 Pure Python on purpose: 7 numbers to solve for, no numeric library needed.
 """
 import math
@@ -23,6 +27,10 @@ PRIOR = [math.log(3.0), 0.0, 0.30, 0.0, 0.15, 0.10, -0.25]
 PULL = [2.0, 4.0, 4.0, 4.0, 4.0, 4.0, 4.0]
 NOISE_PRIOR_SD = 0.45   # assumed spread of log-premium before the data says otherwise
 NOISE_PRIOR_WEIGHT = 5
+HUBER_K = 1.345         # residuals beyond K * scale start to lose weight
+OUTLIER_AT = 2.5        # a sale this many scales from the pattern is called unusual
+MIN_SALES_FOR_ROBUST = 8
+SCALE_FLOOR = 0.15      # never let the robust scale collapse to nothing
 
 
 def role_of(category: str) -> Optional[str]:
@@ -73,19 +81,57 @@ def _usable(rows: List[Dict]) -> List[Dict]:
     return [r for r in rows if (r.get('base_price') or 0) > 0 and (r.get('amount') or 0) > 0]
 
 
-def fit(rows: List[Dict]) -> Dict:
+def _weighted_ridge(xs, ys, weights):
+    k = len(PRIOR)
+    a = [[sum(wt * x[i] * x[j] for wt, x in zip(weights, xs)) + (PULL[i] if i == j else 0.0) for j in range(k)] for i in range(k)]
+    b = [sum(wt * x[i] * y for wt, x, y in zip(weights, xs, ys)) + PULL[i] * PRIOR[i] for i in range(k)]
+    return _solve(a, b)
+
+
+def _residuals(w, xs, ys):
+    return [y - sum(wi * xi for wi, xi in zip(w, x)) for x, y in zip(xs, ys)]
+
+
+def _median(v):
+    v = sorted(v)
+    n = len(v)
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2
+
+
+def fit(rows: List[Dict], robust: bool = True) -> Dict:
     """rows: dicts with category, type, base_price, amount (rupees). Returns weights and noise level."""
     rows = _usable(rows)
     k = len(PRIOR)
     xs = [features(r['category'], r['type'], int(r['base_price'])) for r in rows]
     ys = [math.log(int(r['amount']) / int(r['base_price'])) for r in rows]
-    a = [[sum(x[i] * x[j] for x in xs) + (PULL[i] if i == j else 0.0) for j in range(k)] for i in range(k)]
-    b = [sum(x[i] * y for x, y in zip(xs, ys)) + PULL[i] * PRIOR[i] for i in range(k)]
-    w = _solve(a, b)
-    rss = sum((y - sum(wi * xi for wi, xi in zip(w, x))) ** 2 for x, y in zip(xs, ys))
-    dof = max(len(rows) - k, 0)
+    n = len(rows)
+    weights = [1.0] * n
+    w = _weighted_ridge(xs, ys, weights)
+    scale = NOISE_PRIOR_SD
+    if robust and n >= MIN_SALES_FOR_ROBUST:
+        for _ in range(10):
+            res = _residuals(w, xs, ys)
+            # robust spread (median absolute deviation); the floor stops it collapsing on a lucky tight run
+            scale = max(1.4826 * _median([abs(e) for e in res]), SCALE_FLOOR)
+            c = HUBER_K * scale
+            weights = [1.0 if abs(e) <= c else c / abs(e) for e in res]
+            w_new = _weighted_ridge(xs, ys, weights)
+            done = max(abs(a - b) for a, b in zip(w, w_new)) < 1e-7
+            w = w_new
+            if done:
+                break
+    res = _residuals(w, xs, ys)
+    if robust and n >= MIN_SALES_FOR_ROBUST:
+        # Price ranges should reflect normal spread, so a freak sale cannot blow them open
+        lim = OUTLIER_AT * scale
+        rss = sum(min(e * e, lim * lim) for e in res)
+        outliers = sum(1 for e in res if abs(e) > lim)
+    else:
+        rss = sum(e * e for e in res)
+        outliers = 0
+    dof = max(n - k, 0)
     sd = math.sqrt((rss + NOISE_PRIOR_WEIGHT * NOISE_PRIOR_SD ** 2) / (dof + NOISE_PRIOR_WEIGHT))
-    return {'w': w, 'sd': sd, 'n': len(rows)}
+    return {'w': w, 'sd': sd, 'n': n, 'outliers': outliers}
 
 
 def predict(model: Dict, category: str, type_: str, base_price: int) -> Dict:

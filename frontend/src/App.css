@@ -374,3 +374,17 @@ select option { color: #10241C; }
 .sg-squad span.short { box-shadow: inset 0 0 0 2px var(--bail); }
 .sg-squad b { margin: 0 .3rem 0 .15rem; } .sg-squad em { font-style: normal; color: var(--chalk-dim); font-size: .78rem; }
 @media (max-width: 900px) { .sg-top { grid-template-columns: 1fr; } .sg-nums { grid-template-columns: 1fr; } }
+
+/* Suggestions: demand, scenario, accuracy */
+.sg-stats.three { grid-template-columns: repeat(3, 1fr); }
+.sg-stats em { font-style: normal; color: var(--chalk-dim); font-size: .75rem; }
+.sg-dhead { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+.sg-demand .sg-badge.low { background: #6FD39B; } .sg-demand .sg-badge.high { background: #FF9A8E; }
+.sg-acc { margin-top: .7rem; font-size: .88rem; }
+.sg-scn { margin-top: .8rem; border: 1px dashed var(--turf-3); border-radius: 12px; padding: .8rem 1rem; }
+.sg-scn h4 { font: 800 1.1rem var(--display); text-transform: uppercase; margin: 0 0 .6rem; }
+.sg-scn .sg-squad { margin-top: .6rem; }
+.sg-risk { margin: .6rem 0 0; font-size: .9rem; }
+.sg-risk.elevated b { color: var(--bail); } .sg-risk.high b { color: #FF8B7E; } .sg-risk.none b, .sg-risk.low b { color: #6FD39B; }
+.sg-bad { color: #FF8B7E; margin: .5rem 0 0; font-size: .9rem; }
+@media (max-width: 560px) { .sg-stats.three { grid-template-columns: 1fr; } }
