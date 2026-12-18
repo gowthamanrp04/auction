@@ -7,6 +7,15 @@ import TeamPage from './components/TeamPage';
 import AdminDashboard from './components/AdminDashboard';
 import './App.css';
 
+// /auction on its own sends each team to its own address, /auction/CSK
+const AuctionHome = () => {
+    const { user, role, loading } = useAuction();
+    if (loading) return null;
+    if (!user) return <Navigate to="/login" replace />;
+    if (role === 'admin') return <Navigate to="/admin/dashboard" replace />;
+    return <Navigate to={`/auction/${encodeURIComponent(user)}`} replace />;
+};
+
 const Shell = () => {
     const { user } = useAuction();
     return (
@@ -15,7 +24,8 @@ const Shell = () => {
             <Routes>
                 <Route path="/" element={<Login />} />
                 <Route path="/login" element={<Login />} />
-                <Route path="/auction" element={<TeamPage />} />
+                <Route path="/auction" element={<AuctionHome />} />
+                <Route path="/auction/:team" element={<TeamPage />} />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

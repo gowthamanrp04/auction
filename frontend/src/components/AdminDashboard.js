@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { useAuction } from '../AuctionContext';
 import Lot from './Lot';
 import { teamColor, inkOn, formatPrice, parseAmount, postJSON } from '../theme';
@@ -136,6 +136,7 @@ const AdminDashboard = () => {
                                         <span className="bar-name">{t}</span>
                                         <span className="bar-track"><i style={{ width: `${(wallets[t] / richest) * 100}%`, background: teamColor(t) }} /></span>
                                         <span className="bar-val money">{formatPrice(wallets[t])}</span>
+                                        <Link className="btn btn-ghost bar-view" to={`/auction/${encodeURIComponent(t)}`}>View page</Link>
                                     </li>
                                 ))}
                             </ul>

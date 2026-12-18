@@ -198,7 +198,7 @@ select option { color: #10241C; }
 .tabs button.on { background: var(--bail); color: #2A2100; }
 
 .bars { list-style: none; margin: 0; padding: 0; display: grid; gap: .6rem; }
-.bars li { display: grid; grid-template-columns: 4.2rem 1fr 5.4rem; gap: .7rem; align-items: center; }
+.bars li { display: grid; grid-template-columns: 4.2rem 1fr 5.4rem auto; gap: .7rem; align-items: center; }
 .bar-name { font: 800 1.2rem var(--display); letter-spacing: .03em; }
 .bar-track { height: 16px; border-radius: 99px; background: var(--turf); overflow: hidden; }
 .bar-track i { display: block; height: 100%; border-radius: 99px; transition: width .7s cubic-bezier(.2,.8,.2,1); }
@@ -271,3 +271,7 @@ select option { color: #10241C; }
 .balance .b-count { font-size: 1.2rem; }
 .balance li.short { border: 2px dashed var(--bail); }
 .balance li.short .b-count { color: var(--bail); }
+
+/* admin viewing a team page, and the link in the wallets list */
+.banner-back { display: inline-block; margin-top: .35rem; font-size: .85rem; font-weight: 700; color: inherit; opacity: .8; text-decoration: underline; }
+.bar-view { padding: .25rem .7rem; font-size: .8rem; text-decoration: none; }

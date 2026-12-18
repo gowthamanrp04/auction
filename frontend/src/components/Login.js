@@ -11,7 +11,7 @@ const Login = () => {
     const navigate = useNavigate();
 
     useEffect(() => {
-        if (!loading && user) navigate(role === 'admin' ? '/admin/dashboard' : '/auction', { replace: true });
+        if (!loading && user) navigate(role === 'admin' ? '/admin/dashboard' : `/auction/${encodeURIComponent(user)}`, { replace: true });
     }, [loading, user, role, navigate]);
 
     const submit = async (e) => {

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useAuction } from '../AuctionContext';
 import Lot from './Lot';
 import useCountUp from './useCountUp';
@@ -11,43 +11,68 @@ const BALANCE_ORDER = ['wicket_keeper', 'batsman', 'allrounder', 'bowler', 'unca
 const TeamPage = () => {
     const { user, role, loading, wallets, stagePlayer, lastSale, auctionDone, saleCount } = useAuction();
     const navigate = useNavigate();
+    const { team: teamParam } = useParams();
     const [squad, setSquad] = useState([]);
     const [needs, setNeeds] = useState({});
     const [walletFallback, setWalletFallback] = useState(null);
 
+    const isAdmin = role === 'admin';
+
+    // Which team's page this is. A team can only ever open its own address; the admin can open any team's.
+    const teamNames = Object.keys(wallets);
+    const viewTeam = isAdmin
+        ? teamNames.find(n => n.toLowerCase() === (teamParam || '').toLowerCase()) || null
+        : user;
+    const teamsKnown = !isAdmin || teamNames.length > 0;
+
     useEffect(() => {
         if (loading) return;
         if (!user) navigate('/login', { replace: true });
-        else if (role === 'admin') navigate('/admin/dashboard', { replace: true });
-    }, [loading, user, role, navigate]);
+        else if (!isAdmin && teamParam !== user) navigate(`/auction/${encodeURIComponent(user)}`, { replace: true });
+        else if (isAdmin && viewTeam && teamParam !== viewTeam) navigate(`/auction/${encodeURIComponent(viewTeam)}`, { replace: true });
+    }, [loading, user, isAdmin, teamParam, viewTeam, navigate]);
 
     // Squad and needs refresh whenever any sale lands (cheap, and keeps them honest)
     useEffect(() => {
-        if (!user || role === 'admin') return;
-        fetch(`/api/purchase_history/${encodeURIComponent(user)}`).then(r => r.ok ? r.json() : []).then(setSquad).catch(() => {});
-        fetch(`/api/squad_balance/${encodeURIComponent(user)}`).then(r => r.ok ? r.json() : {}).then(setNeeds).catch(() => {});
-    }, [user, role, saleCount]);
+        if (!user || !viewTeam) return;
+        setSquad([]); setNeeds({});
+        fetch(`/api/purchase_history/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : []).then(setSquad).catch(() => {});
+        fetch(`/api/squad_balance/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : {}).then(setNeeds).catch(() => {});
+    }, [user, viewTeam, saleCount]);
 
     useEffect(() => {
-        if (!user || role === 'admin') return;
+        if (!user || isAdmin) return;
         fetch('/api/my_wallet').then(r => r.json()).then(d => setWalletFallback(d.wallet)).catch(() => {});
-    }, [user, role]);
+    }, [user, isAdmin]);
 
-    const wallet = wallets[user] ?? walletFallback ?? 0;
+    const wallet = (viewTeam && wallets[viewTeam]) ?? walletFallback ?? 0;
     const shownWallet = useCountUp(wallet);
-    if (!user || role === 'admin') return null;
+    if (!user) return null;
+    if (isAdmin && teamsKnown && !viewTeam) {
+        return (
+            <main className="page team-page">
+                <section className="panel">
+                    <h3>Team not found</h3>
+                    <p className="muted">There is no team called "{teamParam}".</p>
+                    <Link className="btn btn-ghost" to="/admin/dashboard">Back to dashboard</Link>
+                </section>
+            </main>
+        );
+    }
+    if (!viewTeam) return null;
 
-    const color = teamColor(user);
+    const color = teamColor(viewTeam);
     const balance = BALANCE_ORDER.filter(k => needs[k]).map(k => ({ key: k, ...needs[k] }));
     const pct = Math.min(100, (squad.length / SQUAD_MAX) * 100);
-    const myBuy = lastSale && lastSale.team === user;
+    const myBuy = lastSale && lastSale.team === viewTeam;
 
     return (
         <main className="page team-page">
             <section className="team-banner" style={{ '--team': color, '--ink': inkOn(color) }}>
                 <div>
-                    <p className="banner-label">Your team</p>
-                    <h1 className="team-name">{user}</h1>
+                    <p className="banner-label">{isAdmin ? 'Viewing team (admin)' : 'Your team'}</p>
+                    <h1 className="team-name">{viewTeam}</h1>
+                    {isAdmin && <Link className="banner-back" to="/admin/dashboard">Back to dashboard</Link>}
                 </div>
                 <div className={`wallet ${myBuy ? 'pulse' : ''}`}>
                     <p className="banner-label">Wallet left</p>
@@ -62,7 +87,7 @@ const TeamPage = () => {
 
             <div className="team-grid">
                 <section className="stage" aria-live="polite">
-                    <Lot player={stagePlayer} sale={lastSale} done={auctionDone} me={user} />
+                    <Lot player={stagePlayer} sale={lastSale} done={auctionDone} me={viewTeam} />
                     <p className="stage-note">Bidding happens in the room. Watch here, the auctioneer will sell to the highest bidder.</p>
                 </section>
 
@@ -85,7 +110,7 @@ const TeamPage = () => {
                     </section>
 
                     <section className="panel">
-                        <h3>Your players</h3>
+                        <h3>{isAdmin ? 'Players' : 'Your players'}</h3>
                         {squad.length === 0 ? (
                             <p className="muted">No players yet. Your first buy shows up here.</p>
                         ) : (
