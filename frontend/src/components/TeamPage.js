@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import useViewTeam from './useViewTeam';
 import { useAuction } from '../AuctionContext';
 import Lot from './Lot';
 import useCountUp from './useCountUp';
@@ -9,28 +10,11 @@ const SQUAD_MAX = 25;
 const BALANCE_ORDER = ['wicket_keeper', 'batsman', 'allrounder', 'bowler', 'uncapped', 'overseas'];
 
 const TeamPage = () => {
-    const { user, role, loading, wallets, stagePlayer, lastSale, auctionDone, saleCount } = useAuction();
-    const navigate = useNavigate();
-    const { team: teamParam } = useParams();
+    const { user, wallets, stagePlayer, lastSale, auctionDone, saleCount } = useAuction();
+    const { isAdmin, viewTeam, teamParam, notFound } = useViewTeam();
     const [squad, setSquad] = useState([]);
     const [needs, setNeeds] = useState({});
     const [walletFallback, setWalletFallback] = useState(null);
-
-    const isAdmin = role === 'admin';
-
-    // Which team's page this is. A team can only ever open its own address; the admin can open any team's.
-    const teamNames = Object.keys(wallets);
-    const viewTeam = isAdmin
-        ? teamNames.find(n => n.toLowerCase() === (teamParam || '').toLowerCase()) || null
-        : user;
-    const teamsKnown = !isAdmin || teamNames.length > 0;
-
-    useEffect(() => {
-        if (loading) return;
-        if (!user) navigate('/login', { replace: true });
-        else if (!isAdmin && teamParam !== user) navigate(`/auction/${encodeURIComponent(user)}`, { replace: true });
-        else if (isAdmin && viewTeam && teamParam !== viewTeam) navigate(`/auction/${encodeURIComponent(viewTeam)}`, { replace: true });
-    }, [loading, user, isAdmin, teamParam, viewTeam, navigate]);
 
     // Squad and needs refresh whenever any sale lands (cheap, and keeps them honest)
     useEffect(() => {
@@ -48,7 +32,7 @@ const TeamPage = () => {
     const wallet = (viewTeam && wallets[viewTeam]) ?? walletFallback ?? 0;
     const shownWallet = useCountUp(wallet);
     if (!user) return null;
-    if (isAdmin && teamsKnown && !viewTeam) {
+    if (notFound) {
         return (
             <main className="page team-page">
                 <section className="panel">
@@ -127,6 +111,10 @@ const TeamPage = () => {
                     </section>
                 </aside>
             </div>
+
+            <footer className="team-foot">
+                <Link className="analytics-link" to={`/auction/${encodeURIComponent(viewTeam)}/analytics`}>View analytics &rarr;</Link>
+            </footer>
         </main>
     );
 };

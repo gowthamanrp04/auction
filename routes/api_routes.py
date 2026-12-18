@@ -75,6 +75,19 @@ def squad_balance(user):
         return jsonify({'error': 'Unauthorized'}), 403
     return jsonify(container.auction_service.get_squad_balance(user))
 
+@api_bp.route('/analytics/<user>')
+@login_required
+def team_analytics(user):
+    """Everything the analytics page needs for one team (the team itself or the admin)."""
+    if not container.auction_service:
+        container.initialize()
+    if session.get('team_name') != user and session.get('role') != 'admin':
+        return jsonify({'error': 'Unauthorized'}), 403
+    team = container.team_service.get_team(user)
+    if not team or team.role != 'user':
+        return jsonify({'error': 'Team not found'}), 404
+    return jsonify(container.auction_service.get_team_analytics(user))
+
 # Admin-only routes
 @api_bp.route('/admin/all_wallets')
 @admin_required

@@ -4,6 +4,7 @@ from models.purchase import Purchase
 from repositories.player_repository import PlayerRepository
 from repositories.team_repository import TeamRepository
 from repositories.purchase_repository import PurchaseRepository
+from types import SimpleNamespace
 import random
 import threading
 import logging
@@ -182,6 +183,69 @@ class AuctionService:
         out["uncapped"] = {"label": "uncapped", "count": counts.get("uncapped", 0), "min": Config.MIN_UNCAPPED_PLAYERS, "max": None}
         out["overseas"] = {"label": "overseas", "count": counts.get("overseas", 0), "min": 0, "max": Config.MAX_OVERSEAS_PLAYERS}
         return out
+
+    def get_team_analytics(self, team_name: str) -> Dict:
+        """Purchases with base prices, wallet, squad rules and anonymous league comparison."""
+        rows = self.purchase_repo.get_analytics_rows(team_name)
+        wallet = int(self.team_repo.get_wallet_balance(team_name))
+        purchases = []
+        for i, r in enumerate(rows, start=1):
+            p_type = (r.get('type') or '').lower()
+            purchases.append({
+                'order': i,
+                'player_name': r['player_name'],
+                'category': r['category'],
+                'role': self.player_role(SimpleNamespace(category=r.get('category') or '')),
+                'type': r['type'],
+                'overseas': 'overseas' in p_type,
+                'uncapped': 'uncapped' in p_type,
+                'base_price': int(r['base_price'] or 0),
+                'amount': int(r['amount']),
+                'purchased_at': r['purchased_at'].isoformat() if r.get('purchased_at') else None,
+            })
+        spent = sum(p['amount'] for p in purchases)
+
+        rules = {k: {'label': v['label'], 'min': v['min'], 'max': v['max']} for k, v in self.role_limits().items()}
+        rules['uncapped'] = {'label': 'uncapped', 'min': Config.MIN_UNCAPPED_PLAYERS, 'max': None}
+        rules['overseas'] = {'label': 'overseas', 'min': 0, 'max': Config.MAX_OVERSEAS_PLAYERS}
+
+        return {
+            'team': team_name,
+            'wallet': wallet,
+            'spent': spent,
+            # The starting purse is not stored, so it is what is left plus what was spent.
+            'start_purse': wallet + spent,
+            'max_squad': Config.MAX_SQUAD_SIZE,
+            'rules': rules,
+            'purchases': purchases,
+            'league': self._league_comparison(team_name),
+        }
+
+    def _league_comparison(self, team_name: str) -> Optional[Dict]:
+        """Your rank and the average of the other teams. Other teams' names and figures are never returned."""
+        totals = [
+            {'team': t['team_name'], 'spent': int(t['spent']), 'players': int(t['players']),
+             'premium': float(t['premium'] or 0)}
+            for t in self.purchase_repo.get_team_totals()
+        ]
+        for t in totals:
+            t['avg_price'] = t['spent'] / t['players'] if t['players'] else 0
+        me = next((t for t in totals if t['team'] == team_name), None)
+        others = [t for t in totals if t['team'] != team_name]
+        if not me or not others:
+            return None
+        out = {'teams': len(totals), 'metrics': {}}
+        for key in ('spent', 'players', 'avg_price', 'premium'):
+            # Averages of per-player figures only make sense for teams that have bought someone
+            pool = others if key in ('spent', 'players') else [t for t in others if t['players']]
+            if not pool:
+                continue
+            out['metrics'][key] = {
+                'you': me[key],
+                'league_avg': sum(t[key] for t in pool) / len(pool),
+                'rank': 1 + sum(1 for t in pool if t[key] > me[key]),
+            }
+        return out if len(out['metrics']) == 4 else None
 
     def purchase_player(self, player_id: int, team_name: str, bid_amount: int) -> Tuple[bool, Optional[str]]:
         """Execute player purchase."""

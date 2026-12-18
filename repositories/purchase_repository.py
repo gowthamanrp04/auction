@@ -33,6 +33,39 @@ class PurchaseRepository(BaseRepository):
         """
         return self.execute_query(query, (team_name,), fetch_all=True)
     
+    def get_analytics_rows(self, team_name: str) -> List[dict]:
+        """A team's purchases in the order they happened, with base prices (for the analytics page)."""
+        query = """
+            SELECT
+                p.player_name,
+                p.category AS category,
+                p.type AS type,
+                p.base_price AS base_price,
+                pr.amount AS amount,
+                pr.purchased_at
+            FROM purchases pr
+            JOIN players p ON p.id = pr.player_id
+            WHERE pr.team_name = %s
+            ORDER BY pr.purchased_at ASC, pr.id ASC
+        """
+        return self.execute_query(query, (team_name,), fetch_all=True)
+
+    def get_team_totals(self) -> List[dict]:
+        """Per-team totals for every team (including teams with no buys yet)."""
+        query = """
+            SELECT
+                t.name AS team_name,
+                COALESCE(SUM(pr.amount), 0) AS spent,
+                COUNT(pr.id) AS players,
+                COALESCE(AVG(pr.amount / NULLIF(p.base_price, 0)), 0) AS premium
+            FROM teams t
+            LEFT JOIN purchases pr ON pr.team_name = t.name
+            LEFT JOIN players p ON p.id = pr.player_id
+            WHERE t.role = 'user'
+            GROUP BY t.name
+        """
+        return self.execute_query(query, fetch_all=True)
+
     def get_all(self) -> List[dict]:
         """Get all purchases with player details."""
         query = """
