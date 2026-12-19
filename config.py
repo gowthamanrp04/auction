@@ -20,6 +20,12 @@ class Config:
     DB_PASSWORD = os.getenv('MYSQLPASSWORD', os.getenv('DB_PASSWORD', ''))
     DB_NAME = os.getenv('MYSQLDATABASE') or os.getenv('DB_NAME')  # no default: must be set in the environment
     DB_PORT = int(os.getenv('MYSQLPORT', os.getenv('DB_PORT', '3306')))
+    # Connections kept open to the database. Every request borrows one for the length of a query.
+    DB_POOL_SIZE = int(os.getenv('DB_POOL_SIZE', '15'))
+    # How long a query waits for a free connection before giving up (seconds)
+    DB_POOL_WAIT = float(os.getenv('DB_POOL_WAIT', '5'))
+    # How long shared read-only state (wallets, price model, team counts) may be reused (seconds)
+    STATE_CACHE_TTL = float(os.getenv('STATE_CACHE_TTL', '20'))
     
     # Server
     HOST = '0.0.0.0'  # Always bind to 0.0.0.0 in production

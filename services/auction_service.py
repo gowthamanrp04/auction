@@ -9,6 +9,7 @@ import random
 import threading
 import logging
 from config import Config
+from services.cache import state_cache
 
 
 class AuctionService:
@@ -18,12 +19,14 @@ class AuctionService:
         self,
         player_repository: PlayerRepository,
         team_repository: TeamRepository,
-        purchase_repository: PurchaseRepository
+        purchase_repository: PurchaseRepository,
+        cache=None
     ):
         """Initialize with repositories."""
         self.player_repo = player_repository
         self.team_repo = team_repository
         self.purchase_repo = purchase_repository
+        self.cache = cache if cache is not None else state_cache
         self.logger = logging.getLogger(__name__)
         
         # Current auction state
@@ -72,6 +75,7 @@ class AuctionService:
     def _skip_player_locked(self) -> Optional[Player]:
         if self.current_player:
             self.player_repo.update_status(self.current_player.id, "unsold")
+            self.cache.invalidate()
             self.logger.info(f"Player {self.current_player.player_name} marked as unsold")
         
         return self.select_next_player()
@@ -175,9 +179,12 @@ class AuctionService:
             remaining["uncapped"] = Config.MIN_UNCAPPED_PLAYERS - counts.get("uncapped", 0)
         return remaining
 
-    def get_squad_balance(self, team_name: str) -> Dict[str, Dict]:
-        """Count, min and max for each role plus overseas/uncapped, for the team page."""
-        counts = self.purchase_repo.get_category_counts(team_name)
+    def get_squad_balance(self, team_name: str, counts: Optional[Dict[str, int]] = None) -> Dict[str, Dict]:
+        """Count, min and max for each role plus overseas/uncapped, for the team page.
+
+        Pass counts when the caller already has them, to skip the query."""
+        if counts is None:
+            counts = self.purchase_repo.get_category_counts(team_name)
         out = {r: {"label": l["label"], "count": counts.get(r, 0), "min": l["min"], "max": l["max"]}
                for r, l in self.role_limits().items()}
         out["uncapped"] = {"label": "uncapped", "count": counts.get("uncapped", 0), "min": Config.MIN_UNCAPPED_PLAYERS, "max": None}
@@ -267,21 +274,26 @@ class AuctionService:
         if not is_valid:
             return False, error_message
         
-        # Create purchase record
-        purchase = Purchase(
-            id=None,
-            player_id=player_id,
-            team_name=team_name,
-            amount=bid_amount
-        )
-        self.purchase_repo.create(purchase)
-        
-        # Mark player as sold
-        self.player_repo.update_status(player_id, "sold")
-        
-        # Deduct from wallet
-        self.team_repo.update_wallet(team_name, bid_amount)
-        
+        try:
+            # Create purchase record
+            purchase = Purchase(
+                id=None,
+                player_id=player_id,
+                team_name=team_name,
+                amount=bid_amount
+            )
+            self.purchase_repo.create(purchase)
+
+            # Mark player as sold
+            self.player_repo.update_status(player_id, "sold")
+
+            # Deduct from wallet
+            self.team_repo.update_wallet(team_name, bid_amount)
+        finally:
+            # Wallets, counts and the price model have all moved on. Dropped even if a write failed
+            # part-way, so nothing stale is shown.
+            self.cache.invalidate()
+
         self.logger.info(f"Player {player.player_name} sold to {team_name} for {bid_amount}")
         
         # Reset current player

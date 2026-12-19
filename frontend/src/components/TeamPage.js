@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import useViewTeam from './useViewTeam';
-import { useAuction } from '../AuctionContext';
+import { useAuction, readCache, writeCache } from '../AuctionContext';
 import Lot from './Lot';
 import useCountUp from './useCountUp';
 import { teamColor, inkOn, formatPrice } from '../theme';
@@ -19,9 +19,14 @@ const TeamPage = () => {
     // Squad and needs refresh whenever any sale lands (cheap, and keeps them honest)
     useEffect(() => {
         if (!user || !viewTeam) return;
-        setSquad([]); setNeeds({});
-        fetch(`/api/purchase_history/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : []).then(setSquad).catch(() => {});
-        fetch(`/api/squad_balance/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : {}).then(setNeeds).catch(() => {});
+        const sKey = `auction.squad.${viewTeam}`, nKey = `auction.needs.${viewTeam}`;
+        setSquad(readCache(sKey, [])); setNeeds(readCache(nKey, {}));
+        let alive = true;
+        fetch(`/api/purchase_history/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : null)
+            .then(d => { if (alive && d) { setSquad(d); writeCache(sKey, d); } }).catch(() => {});
+        fetch(`/api/squad_balance/${encodeURIComponent(viewTeam)}`).then(r => r.ok ? r.json() : null)
+            .then(d => { if (alive && d) { setNeeds(d); writeCache(nKey, d); } }).catch(() => {});
+        return () => { alive = false; };
     }, [user, viewTeam, saleCount]);
 
     useEffect(() => {

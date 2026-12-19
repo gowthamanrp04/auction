@@ -7,6 +7,14 @@ export const useAuction = () => useContext(Ctx);
 
 const SALE_MS = 2800;
 
+// Last-seen values are kept for the tab so a refresh paints instantly, then the live data replaces them.
+export const readCache = (key, fallback) => {
+    try { const v = sessionStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; }
+};
+export const writeCache = (key, value) => {
+    try { sessionStorage.setItem(key, JSON.stringify(value)); } catch { /* storage full or blocked: skip */ }
+};
+
 // One place that knows who is logged in and owns the single live socket.
 export const AuctionProvider = ({ children }) => {
     const [auth, setAuth] = useState({ loading: true, user: null, role: null });
@@ -14,7 +22,7 @@ export const AuctionProvider = ({ children }) => {
     const [player, setPlayer] = useState(null);       // what the server says is up now
     const [stagePlayer, setStagePlayer] = useState(null); // what the lot shows (waits for the stamp)
     const [auctionDone, setAuctionDone] = useState(false);
-    const [wallets, setWallets] = useState({});
+    const [wallets, setWallets] = useState(() => readCache('auction.wallets', {}));
     const [sales, setSales] = useState([]);
     const [saleCount, setSaleCount] = useState(0);
     const [lastSale, setLastSale] = useState(null);
@@ -36,6 +44,7 @@ export const AuctionProvider = ({ children }) => {
 
     const logout = useCallback(async () => {
         await fetch('/auth/logout');
+        try { sessionStorage.clear(); } catch { /* ignore */ }
         setAuth({ loading: false, user: null, role: null });
     }, []);
 
@@ -45,7 +54,7 @@ export const AuctionProvider = ({ children }) => {
 
         if (auth.role === 'admin') fetch('/api/recent_sales').then(r => r.ok ? r.json() : []).then(d => alive && setSales(d)).catch(() => {});
 
-        const socket = io();
+        const socket = io({ transports: ['websocket'] }); // skip the slow HTTP-polling handshake
         socket.on('connect', () => setConnected(true));
         socket.on('disconnect', () => setConnected(false));
         socket.on('player_update', (p) => {
@@ -55,7 +64,7 @@ export const AuctionProvider = ({ children }) => {
             setAuctionDone(!next);
             if (!saleActive.current) setStagePlayer(next);
         });
-        socket.on('wallet_update', (w) => setWallets(w));
+        socket.on('wallet_update', (w) => { setWallets(w); writeCache('auction.wallets', w); });
         socket.on('purchase_notification', (s) => {
             const sale = { ...s, id: Date.now() };
             playSale(auth.role !== 'admin' && s.team === auth.user);
@@ -77,7 +86,7 @@ export const AuctionProvider = ({ children }) => {
             saleActive.current = false;
             socket.disconnect();
             setConnected(false);
-            setPlayer(null); setStagePlayer(null); setWallets({}); setSales([]); setLastSale(null);
+            setPlayer(null); setStagePlayer(null); setSales([]); setLastSale(null);
         };
     }, [auth.user, auth.role]);
 

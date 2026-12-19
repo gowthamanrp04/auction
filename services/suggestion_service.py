@@ -2,6 +2,7 @@ import math
 from typing import Dict, List, Optional, Tuple
 from config import Config
 from services import price_model as pm
+from services.cache import state_cache
 
 FLOOR = 2000000          # assumed base price (20 L) of players a team still has to buy
 STRETCH_SHARE = 0.4      # a likely price above this share of the wallet is "a stretch"
@@ -28,7 +29,8 @@ class SuggestionService:
     anonymous aggregates (the price model, counts of rival teams, similar sales without names).
     """
 
-    def __init__(self, auction_service, purchase_repo, player_repo, team_repo, prediction_repo=None):
+    def __init__(self, auction_service, purchase_repo, player_repo, team_repo, prediction_repo=None, cache=None):
+        self.cache = cache if cache is not None else state_cache
         self.auction = auction_service
         self.purchase_repo = purchase_repo
         self.player_repo = player_repo
@@ -41,7 +43,7 @@ class SuggestionService:
         ctx = self._context(team_name, with_status=True)
         out = {
             'team': team_name, 'wallet': ctx['wallet'], 'open_slots': ctx['open_slots'],
-            'model': ctx['model_status'], 'squad': self.auction.get_squad_balance(team_name),
+            'model': ctx['model_status'], 'squad': self.auction.get_squad_balance(team_name, ctx['counts']),
             'player': None, 'estimate': None, 'verdict': None, 'demand': None, 'similar': [],
         }
         player = ctx['player']
@@ -106,23 +108,63 @@ class SuggestionService:
         """Save what the model expects for this player, just before he is sold, so accuracy can be tracked."""
         if not self.prediction_repo or not player:
             return
-        rows = self.purchase_repo.get_training_rows()
-        model = pm.fit(rows)
+        model = self._model()['model']
         est = pm.predict(model, player.category, player.type, int(player.base_price))
         self.prediction_repo.save(player.id, model['n'], est)
 
     # ----------------------------------------------------------------- internals
+    # Shared snapshots. Each is built once after a sale and reused by every team's request until the next
+    # sale, skip or wallet change (see services/cache.py). Treat what they return as read-only.
+
+    def _model(self) -> Dict:
+        def build():
+            rows = self.purchase_repo.get_training_rows()
+            return {'rows': rows, 'model': pm.fit(rows)}
+        return self.cache.get('suggest:model', build)
+
+    def _model_status_shared(self) -> Dict:
+        def build():
+            m = self._model()
+            return self._model_status(m['rows'], m['model'])
+        return self.cache.get('suggest:status', build)
+
+    def _teams(self) -> List[Dict]:
+        """Every team's wallet, squad size and role/type counts, from two queries in total."""
+        def build():
+            per_team = self.purchase_repo.get_all_team_counts()
+            empty = self.purchase_repo.count_rows([])
+            out = []
+            for t in self.team_repo.get_all():
+                have = per_team.get(t.name)
+                out.append({'name': t.name, 'wallet': int(t.wallet),
+                            'total': have['total'] if have else 0,
+                            'counts': have['counts'] if have else empty})
+            return out
+        return self.cache.get('suggest:teams', build)
+
+    def _waiting(self) -> Dict[str, List[Dict]]:
+        """Ids and roles of the players not yet sold: the first-round pool and the unsold (second-chance) pool."""
+        def build():
+            return {status: [{'id': r['id'], 'role': pm.role_of(r['category'])}
+                             for r in self.player_repo.get_id_categories(status)]
+                    for status in ('available', 'unsold')}
+        return self.cache.get('suggest:waiting', build)
 
     def _context(self, team_name: str, with_status: bool) -> Dict:
-        rows = self.purchase_repo.get_training_rows()
-        model = pm.fit(rows)
-        wallet = int(self.team_repo.get_wallet_balance(team_name))
-        total = self.purchase_repo.count_by_team(team_name)
+        m = self._model()
+        rows, model = m['rows'], m['model']
+        me = next((t for t in self._teams() if t['name'] == team_name), None)
+        if me:
+            wallet, total, counts = me['wallet'], me['total'], me['counts']
+        else:   # not in the snapshot (for instance a team created a moment ago): ask directly
+            wallet = int(self.team_repo.get_wallet_balance(team_name))
+            total = self.purchase_repo.count_by_team(team_name)
+            counts = self.purchase_repo.get_category_counts(team_name)
         ctx = {
-            'rows': rows, 'model': model, 'wallet': wallet, 'total': total,
+            'rows': rows, 'model': model, 'wallet': wallet, 'total': total, 'counts': counts,
             'open_slots': max(0, Config.MAX_SQUAD_SIZE - total),
             'player': self.auction.get_current_player(),
-            'model_status': self._model_status(rows, model) if with_status else None,
+            'model_status': self._model_status_shared() if with_status else None,
         }
         player = ctx['player']
         if not player:
@@ -131,10 +173,11 @@ class SuggestionService:
         role = pm.role_of(player.category)
         # Players still to come. Once the first round is over the auction replays the unsold players,
         # so in that round the unsold pool is what is left, not the (now empty) available pool.
-        waiting = [p for p in self.player_repo.get_by_status('available') if p.id != player.id]
+        pools = self._waiting()
+        waiting = [p for p in pools['available'] if p['id'] != player.id]
         if not waiting:
-            waiting = [p for p in self.player_repo.get_by_status('unsold') if p.id != player.id]
-        pool_left = sum(1 for p in waiting if pm.role_of(p.category) == role)
+            waiting = [p for p in pools['unsold'] if p['id'] != player.id]
+        pool_left = sum(1 for p in waiting if p['role'] == role)
         p_type = (player.type or '').lower()
         ctx['player_info'] = {
             'id': player.id, 'name': player.player_name, 'category': player.category, 'type': player.type,
@@ -143,7 +186,6 @@ class SuggestionService:
         }
         est = pm.predict(model, player.category, player.type, int(player.base_price))
         ctx['est'] = est
-        counts = self.purchase_repo.get_category_counts(team_name)
         pos = self._position(counts, total, wallet, player, role)
         ctx['pos'] = pos
         demand = self._demand(team_name, player, role, est, pool_left)
@@ -182,13 +224,12 @@ class SuggestionService:
 
     def _demand(self, team_name: str, player, role: Optional[str], est: Dict, pool_left: int) -> Dict:
         """How many OTHER teams could and would want him. Counts only: no names, no wallets."""
-        others = [t for t in self.team_repo.get_all() if t.name != team_name]
+        others = [t for t in self._teams() if t['name'] != team_name]
         can_buy = keen = 0
         for t in others:
-            total = self.purchase_repo.count_by_team(t.name)
-            if total >= Config.MAX_SQUAD_SIZE:
+            if t['total'] >= Config.MAX_SQUAD_SIZE:
                 continue
-            pos = self._position(self.purchase_repo.get_category_counts(t.name), total, int(t.wallet), player, role)
+            pos = self._position(t['counts'], t['total'], t['wallet'], player, role)
             legal = (not pos['role_full'] and not pos['overseas_full']
                      and pos['still_needed'] <= pos['remaining_after']
                      and pos['hard_ceiling'] >= est['median'])

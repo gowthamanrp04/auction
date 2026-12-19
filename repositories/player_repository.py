@@ -16,6 +16,11 @@ class PlayerRepository(BaseRepository):
         rows = self.execute_query(query, (status,), fetch_all=True)
         return [Player.from_dict({**row, 'price': row['base_price']}) for row in rows]
     
+    def get_id_categories(self, status: str) -> List[dict]:
+        """Just id and category of players with this status (no photos or names), for counting who is left."""
+        query = "SELECT id, category FROM players WHERE status = %s"
+        return self.execute_query(query, (status,), fetch_all=True)
+
     def get_by_id(self, player_id: int) -> Optional[Player]:
         """Get player by ID."""
         query = """

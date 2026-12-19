@@ -96,12 +96,9 @@ class PurchaseRepository(BaseRepository):
         """
         return self.execute_query(query, fetch_all=True)
     
-    def get_category_counts(self, team_name: str) -> Dict[str, int]:
-        """Get count of players purchased by category for a team."""
-        # Get all purchases with details
-        purchases = self.get_by_team(team_name)
-        
-        # Initialize counts
+    @staticmethod
+    def count_rows(purchases: List[dict]) -> Dict[str, int]:
+        """Count a list of purchases (each with category and type) by role, overseas and uncapped."""
         counts = {
             "overseas": 0,
             "uncapped": 0,
@@ -110,12 +107,10 @@ class PurchaseRepository(BaseRepository):
             "bowler": 0,
             "allrounder": 0
         }
-        
-        # Update with actual counts
         for p in purchases:
             # Each player counts in exactly one role. Wicketkeeper comes first so a
             # "Wicketkeeper Batter" is a wicketkeeper only, never also a batter.
-            cat = p.get('category', '').lower()
+            cat = (p.get('category') or '').lower()
             if 'wicket' in cat:
                 counts['wicket_keeper'] += 1
             elif 'all' in cat and 'rounder' in cat:
@@ -126,13 +121,31 @@ class PurchaseRepository(BaseRepository):
                 counts['bowler'] += 1
 
             # Type mapping (Status)
-            p_type = p.get('type', '').lower()
+            p_type = (p.get('type') or '').lower()
             if 'overseas' in p_type:
                 counts['overseas'] += 1
             if 'uncapped' in p_type:
                 counts['uncapped'] += 1
-        
         return counts
+
+    def get_category_counts(self, team_name: str) -> Dict[str, int]:
+        """Get count of players purchased by category for a team."""
+        return self.count_rows(self.get_by_team(team_name))
+
+    def get_all_team_counts(self) -> Dict[str, dict]:
+        """Every team's squad size and role/type counts, from one query.
+
+        Returns {team_name: {'total': n, 'counts': {...}}}. Teams with no purchases are absent.
+        """
+        query = """
+            SELECT pr.team_name AS team_name, p.category AS category, p.type AS type
+            FROM purchases pr
+            JOIN players p ON p.id = pr.player_id
+        """
+        by_team: Dict[str, List[dict]] = {}
+        for row in self.execute_query(query, fetch_all=True):
+            by_team.setdefault(row['team_name'], []).append(row)
+        return {team: {'total': len(rows), 'counts': self.count_rows(rows)} for team, rows in by_team.items()}
     
     def count_by_team(self, team_name: str) -> int:
         """Count total purchases for a team."""

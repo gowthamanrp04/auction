@@ -3,15 +3,17 @@ from models.team import Team
 from repositories.team_repository import TeamRepository
 from repositories.purchase_repository import PurchaseRepository
 import logging
+from services.cache import state_cache
 
 
 class TeamService:
     """Service for team-related business logic."""
     
-    def __init__(self, team_repository: TeamRepository, purchase_repository: PurchaseRepository):
+    def __init__(self, team_repository: TeamRepository, purchase_repository: PurchaseRepository, cache=None):
         """Initialize with team and purchase repositories."""
         self.team_repo = team_repository
         self.purchase_repo = purchase_repository
+        self.cache = cache if cache is not None else state_cache
         self.logger = logging.getLogger(__name__)
 
     def create_team(self, name: str, password_hash: str, role: str, wallet: int = 1000000000) -> int:
@@ -19,6 +21,7 @@ class TeamService:
         initial_wallet = wallet
         team = Team(id=None, name=name, wallet=initial_wallet, password_hash=password_hash, role=role)
         team_id = self.team_repo.create_team(team)
+        self.cache.invalidate()
         self.logger.info(f"Created new team: {name} with role {role}")
         return team_id
     
@@ -27,8 +30,8 @@ class TeamService:
         return self.team_repo.get_by_name(team_name)
     
     def get_all_wallets(self) -> Dict[str, int]:
-        """Get all team wallets."""
-        return self.team_repo.get_all_wallets()
+        """Get all team wallets (shared between callers until a sale or edit changes them)."""
+        return dict(self.cache.get('wallets', self.team_repo.get_all_wallets))
     
     def get_team(self, team_name: str) -> Optional[Team]:
         """Get team by name."""
@@ -63,6 +66,7 @@ class TeamService:
     def update_team_role(self, team_name: str, new_role: str) -> None:
         """Update a team's role (e.g., 'user' or 'admin')."""
         self.team_repo.update_role(team_name, new_role)
+        self.cache.invalidate()
         self.logger.info(f"Updated role for team: {team_name} to {new_role}")
 
     def list_teams(self) -> List[dict]:
@@ -72,6 +76,7 @@ class TeamService:
     def set_wallet(self, team_name: str, wallet: int) -> None:
         """Set a team's wallet to an exact amount."""
         self.team_repo.update_wallet_absolute(team_name, wallet)
+        self.cache.invalidate()
         self.logger.info(f"Set wallet for {team_name} to {wallet}")
 
     def ensure_default_admin(self, password_hash: str) -> None:

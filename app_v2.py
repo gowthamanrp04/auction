@@ -1,5 +1,5 @@
 import os
-from flask import Flask, send_from_directory, jsonify
+from flask import Flask, send_from_directory, jsonify, request
 from config import Config
 from extensions import socketio
 from routes import api_bp, auth_bp # Removed auction_bp
@@ -23,6 +23,14 @@ def create_app():
     )
     app.config.from_object(Config)
 
+    # Compress HTML, JS, CSS and JSON responses (the JS bundle shrinks to roughly a third)
+    try:
+        from flask_compress import Compress
+        app.config['COMPRESS_ALGORITHM'] = ['gzip']
+        Compress(app)
+    except ImportError:
+        logger.warning("flask-compress is not installed: responses will not be compressed")
+
     # Initialize extensions
     socketio.init_app(app, cors_allowed_origins="*") # Allow all origins for SocketIO
 
@@ -43,6 +51,15 @@ def create_app():
         else:
             return send_from_directory(app.template_folder, 'index.html')
             
+    @app.after_request
+    def cache_headers(resp):
+        # Built files under /static have content hashes in their names, so they never change.
+        if request.path.startswith('/static/') and resp.status_code == 200:
+            resp.headers['Cache-Control'] = 'public, max-age=31536000, immutable'
+        elif resp.mimetype == 'text/html':
+            resp.headers['Cache-Control'] = 'no-cache'
+        return resp
+
     # API for checking if backend is alive
     @app.route('/api/status')
     def status():
