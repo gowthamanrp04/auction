@@ -388,3 +388,10 @@ select option { color: #10241C; }
 .sg-risk.elevated b { color: var(--bail); } .sg-risk.high b { color: #FF8B7E; } .sg-risk.none b, .sg-risk.low b { color: #6FD39B; }
 .sg-bad { color: #FF8B7E; margin: .5rem 0 0; font-size: .9rem; }
 @media (max-width: 560px) { .sg-stats.three { grid-template-columns: 1fr; } }
+
+/* Change-password dialog */
+.modal-back { position: fixed; inset: 0; z-index: 50; background: rgba(8, 24, 18, .72); display: grid; place-items: center; padding: 1rem; }
+.modal-card { width: min(420px, 100%); box-shadow: 0 20px 60px rgba(0, 0, 0, .5); }
+.modal-actions { display: flex; gap: .6rem; justify-content: flex-end; }
+.pw-msg { margin: 0 0 .7rem; color: var(--bail); font-weight: 600; }
+.pw-msg.bad { color: #FF8A80; }

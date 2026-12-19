@@ -22,9 +22,48 @@ const Ticker = ({ wallets }) => {
     );
 };
 
+const ChangePassword = ({ onClose }) => {
+    const [f, setF] = useState({ current: '', next: '', confirm: '' });
+    const [msg, setMsg] = useState(null);
+    const [busy, setBusy] = useState(false);
+    const submit = async (e) => {
+        e.preventDefault();
+        if (f.next !== f.confirm) { setMsg({ text: 'The new passwords do not match.', bad: true }); return; }
+        setBusy(true);
+        try {
+            const res = await fetch('/auth/change_password', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ current_password: f.current, new_password: f.next }),
+            });
+            const data = await res.json().catch(() => ({}));
+            if (res.ok) { setMsg({ text: 'Your password is changed.' }); setF({ current: '', next: '', confirm: '' }); }
+            else setMsg({ text: data.error || 'Could not change the password.', bad: true });
+        } catch (err) {
+            setMsg({ text: 'Could not reach the server.', bad: true });
+        }
+        setBusy(false);
+    };
+    return (
+        <div className="modal-back" onClick={onClose}>
+            <form className="panel modal-card" onClick={(e) => e.stopPropagation()} onSubmit={submit}>
+                <h3>Change your password</h3>
+                <input type="password" placeholder="Current password" value={f.current} onChange={(e) => setF({ ...f, current: e.target.value })} required autoComplete="current-password" autoFocus />
+                <input type="password" placeholder="New password (4+ characters)" value={f.next} onChange={(e) => setF({ ...f, next: e.target.value })} required minLength={4} autoComplete="new-password" />
+                <input type="password" placeholder="Confirm new password" value={f.confirm} onChange={(e) => setF({ ...f, confirm: e.target.value })} required autoComplete="new-password" />
+                {msg && <p className={msg.bad ? 'pw-msg bad' : 'pw-msg'} role="status">{msg.text}</p>}
+                <div className="modal-actions">
+                    <button type="button" className="btn btn-ghost" onClick={onClose}>Close</button>
+                    <button className="btn btn-primary" disabled={busy}>Change password</button>
+                </div>
+            </form>
+        </div>
+    );
+};
+
 const TopBar = () => {
     const { user, role, logout, connected, wallets } = useAuction();
     const navigate = useNavigate();
+    const [showPw, setShowPw] = useState(false);
     const [muted, setMutedState] = useState(isMuted());
     const toggleSound = () => { setMuted(!muted); setMutedState(!muted); };
     const color = user ? teamColor(user) : '#F2C14E';
@@ -44,10 +83,12 @@ const TopBar = () => {
                     <span className="who" style={role === 'admin' ? undefined : { background: color, color: inkOn(color) }}>
                         {role === 'admin' ? 'Auctioneer' : user}
                     </span>
+                    {role !== 'admin' && <button className="btn btn-ghost" onClick={() => setShowPw(true)}>Change password</button>}
                     <button className="btn btn-ghost" onClick={async () => { await logout(); navigate('/login'); }}>Log out</button>
                 </div>
             </div>
             <Ticker wallets={wallets} />
+            {showPw && <ChangePassword onClose={() => setShowPw(false)} />}
         </header>
     );
 };
