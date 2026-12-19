@@ -29,6 +29,20 @@ const TeamPage = () => {
         fetch('/api/my_wallet').then(r => r.json()).then(d => setWalletFallback(d.wallet)).catch(() => {});
     }, [user, isAdmin]);
 
+    const downloadCsv = () => {
+        const esc = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t; };
+        const rows = [['Player', 'Category', 'Type', 'Price', 'Purchased at']].concat(
+            squad.map(p => [p.player_name, p.category, p.type, p.purchase_amount, p.purchased_at])
+        );
+        const csv = '\uFEFF' + rows.map(r => r.map(esc).join(',')).join('\r\n');
+        const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${viewTeam}-players.csv`;
+        document.body.appendChild(a); a.click(); a.remove();
+        URL.revokeObjectURL(url);
+    };
+
     const wallet = (viewTeam && wallets[viewTeam]) ?? walletFallback ?? 0;
     const shownWallet = useCountUp(wallet);
     if (!user) return null;
@@ -95,6 +109,9 @@ const TeamPage = () => {
 
                     <section className="panel">
                         <h3>{isAdmin ? 'Players' : 'Your players'}</h3>
+                        {squad.length > 0 && (
+                            <button type="button" className="btn btn-ghost" onClick={downloadCsv}>Download CSV</button>
+                        )}
                         {squad.length === 0 ? (
                             <p className="muted">No players yet. Your first buy shows up here.</p>
                         ) : (
