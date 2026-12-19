@@ -1,6 +1,7 @@
 import math
 from typing import Dict, List, Optional, Tuple
 from config import Config
+from models.player import is_overseas, is_uncapped
 from services import price_model as pm
 from services.cache import state_cache
 
@@ -178,11 +179,10 @@ class SuggestionService:
         if not waiting:
             waiting = [p for p in pools['unsold'] if p['id'] != player.id]
         pool_left = sum(1 for p in waiting if p['role'] == role)
-        p_type = (player.type or '').lower()
         ctx['player_info'] = {
             'id': player.id, 'name': player.player_name, 'category': player.category, 'type': player.type,
             'role': role, 'base_price': int(player.base_price),
-            'overseas': 'overseas' in p_type, 'uncapped': 'uncapped' in p_type, 'pool_left': pool_left,
+            'overseas': is_overseas(player.type), 'uncapped': is_uncapped(player.type), 'pool_left': pool_left,
         }
         est = pm.predict(model, player.category, player.type, int(player.base_price))
         ctx['est'] = est
@@ -196,9 +196,8 @@ class SuggestionService:
     def _position(self, counts: Dict, total: int, wallet: int, player, role: Optional[str]) -> Dict:
         """One team's situation if it were to buy this player: what it may do, what it still needs, what it can spend."""
         limits = self.auction.role_limits()
-        p_type = (player.type or '').lower()
-        uncapped = 'uncapped' in p_type
-        overseas = 'overseas' in p_type
+        uncapped = is_uncapped(player.type)
+        overseas = is_overseas(player.type)
         open_slots = Config.MAX_SQUAD_SIZE - total
         lim = limits.get(role) if role else None
         have = counts.get(role, 0) if role else 0
@@ -300,7 +299,7 @@ class SuggestionService:
     def _similar(self, rows: List[Dict], player) -> List[Dict]:
         """Closest past sales of the same role and type. No names, no buyers."""
         role = pm.role_of(player.category)
-        kind = lambda t: 'overseas' if 'overseas' in (t or '').lower() else 'uncapped' if 'uncapped' in (t or '').lower() else 'other'
+        kind = lambda t: 'overseas' if is_overseas(t) else 'uncapped' if is_uncapped(t) else 'other'
         same = [r for r in rows if pm.role_of(r['category']) == role and kind(r['type']) == kind(player.type) and (r['base_price'] or 0) > 0]
         same.sort(key=lambda r: abs(math.log(int(r['base_price']) / int(player.base_price))))
         return [{

@@ -16,6 +16,8 @@ Pure Python on purpose: 7 numbers to solve for, no numeric library needed.
 import math
 from typing import Dict, List, Optional
 
+from models.player import is_overseas, is_uncapped
+
 CRORE = 10000000
 Z80 = 1.2816  # 10th to 90th percentile of a normal curve
 
@@ -48,11 +50,10 @@ def role_of(category: str) -> Optional[str]:
 
 def features(category: str, type_: str, base_price: int) -> List[float]:
     role = role_of(category)
-    t = (type_ or '').lower()
     return [
         1.0,
-        1.0 if 'overseas' in t else 0.0,
-        1.0 if 'uncapped' in t else 0.0,
+        1.0 if is_overseas(type_) else 0.0,
+        1.0 if is_uncapped(type_) else 0.0,
         1.0 if role == 'batsman' else 0.0,
         1.0 if role == 'allrounder' else 0.0,
         1.0 if role == 'wicket_keeper' else 0.0,

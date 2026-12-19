@@ -79,6 +79,26 @@ class FakePurchaseRepo:
         return len(self.world.rows(team))
 
     @counted
+    def get_analytics_rows(self, team):
+        out = []
+        for i, pr in enumerate(self.world.purchases):
+            if pr['team_name'] != team:
+                continue
+            p = self.world.players[pr['player_id']]
+            out.append({'player_name': p.player_name, 'category': p.category, 'type': p.type,
+                        'base_price': p.base_price, 'amount': pr['amount'], 'purchased_at': None})
+        return out
+
+    @counted
+    def get_team_totals(self):
+        out = []
+        for team in self.world.teams:
+            rows = self.world.rows(team)
+            out.append({'team_name': team, 'spent': sum(r['amount'] for r in rows), 'players': len(rows),
+                        'premium': sum(r['amount'] / r['base_price'] for r in rows) / len(rows) if rows else 0})
+        return out
+
+    @counted
     def create(self, purchase):
         self.world.sell(purchase.player_id, purchase.team_name, purchase.amount)
 

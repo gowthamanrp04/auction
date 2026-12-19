@@ -1,5 +1,6 @@
 from typing import List, Dict
 from models.purchase import Purchase
+from models.player import is_overseas, is_uncapped
 from .base_repository import BaseRepository
 
 
@@ -121,10 +122,9 @@ class PurchaseRepository(BaseRepository):
                 counts['bowler'] += 1
 
             # Type mapping (Status)
-            p_type = (p.get('type') or '').lower()
-            if 'overseas' in p_type:
+            if is_overseas(p.get('type')):
                 counts['overseas'] += 1
-            if 'uncapped' in p_type:
+            if is_uncapped(p.get('type')):
                 counts['uncapped'] += 1
         return counts
 

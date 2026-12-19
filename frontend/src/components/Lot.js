@@ -45,7 +45,7 @@ const Lot = ({ player, sale, done, me }) => {
         );
     }
 
-    const type = (player.type || '').toLowerCase();
+    const type = (player.type || '').toLowerCase().replace(/[^a-z]/g, ''); // 'UN CAPPED' counts as uncapped
     return (
         <div className={`lot ${sale ? 'is-sold' : ''}`}>
             <div className="lot-ticket" key={player.id}>

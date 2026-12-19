@@ -1,5 +1,19 @@
+import re
 from dataclasses import dataclass
 from typing import Optional
+
+
+def type_key(value) -> str:
+    """A player's type with case, spaces and punctuation ignored: 'UN CAPPED', 'Un-Capped' and 'uncapped' all match."""
+    return re.sub(r'[^a-z]', '', (value or '').lower())
+
+
+def is_overseas(value) -> bool:
+    return 'overseas' in type_key(value)
+
+
+def is_uncapped(value) -> bool:
+    return 'uncapped' in type_key(value)
 
 
 @dataclass

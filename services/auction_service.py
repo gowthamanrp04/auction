@@ -1,5 +1,5 @@
 from typing import Optional, Tuple, List, Dict
-from models.player import Player
+from models.player import Player, is_overseas, is_uncapped
 from models.purchase import Purchase
 from repositories.player_repository import PlayerRepository
 from repositories.team_repository import TeamRepository
@@ -97,13 +97,13 @@ class AuctionService:
         
         # Player attributes
         p_category = player.category.lower()
-        p_type = player.type.lower()
+        p_overseas, p_uncapped = is_overseas(player.type), is_uncapped(player.type)
         
         # Maximum limits (always enforced)
         if total_players >= Config.MAX_SQUAD_SIZE:
             return False, f"You have reached the maximum squad limit of {Config.MAX_SQUAD_SIZE} players."
 
-        if "overseas" in p_type and counts.get("overseas", 0) >= Config.MAX_OVERSEAS_PLAYERS:
+        if p_overseas and counts.get("overseas", 0) >= Config.MAX_OVERSEAS_PLAYERS:
             return False, f"You cannot buy more than {Config.MAX_OVERSEAS_PLAYERS} overseas players."
 
         role = self.player_role(player)
@@ -119,7 +119,7 @@ class AuctionService:
         after = dict(counts)
         if role:
             after[role] = after.get(role, 0) + 1
-        if "uncapped" in p_type:
+        if p_uncapped:
             after["uncapped"] = after.get("uncapped", 0) + 1
 
         role_deficits = {
@@ -197,15 +197,14 @@ class AuctionService:
         wallet = int(self.team_repo.get_wallet_balance(team_name))
         purchases = []
         for i, r in enumerate(rows, start=1):
-            p_type = (r.get('type') or '').lower()
             purchases.append({
                 'order': i,
                 'player_name': r['player_name'],
                 'category': r['category'],
                 'role': self.player_role(SimpleNamespace(category=r.get('category') or '')),
                 'type': r['type'],
-                'overseas': 'overseas' in p_type,
-                'uncapped': 'uncapped' in p_type,
+                'overseas': is_overseas(r.get('type')),
+                'uncapped': is_uncapped(r.get('type')),
                 'base_price': int(r['base_price'] or 0),
                 'amount': int(r['amount']),
                 'purchased_at': r['purchased_at'].isoformat() if r.get('purchased_at') else None,
